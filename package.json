@@ -1,0 +1,14 @@
+{
+  "name": "gmail-workspace",
+  "version": "1.0.0",
+  "description": "Multi-account Gmail client",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "^43.3.0"
+  }
+}

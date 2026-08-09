@@ -1,0 +1,463 @@
+:root {
+    --bg-color: #f5f5f7; /* Apple light gray */
+    --sidebar-bg: rgba(255, 255, 255, 0.65); /* Glassmorphism */
+    --border-color: rgba(0, 0, 0, 0.08);
+    --active-bg: rgba(0, 0, 0, 0.05);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg-color: #1c1c1e; /* Apple dark gray */
+        --sidebar-bg: rgba(40, 40, 40, 0.55); /* Glassmorphism */
+        --border-color: rgba(255, 255, 255, 0.1);
+        --active-bg: rgba(255, 255, 255, 0.1);
+    }
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg-color);
+    height: 100vh;
+    overflow: hidden;
+}
+
+.app-container {
+    display: flex;
+    height: 100vh;
+    background: var(--sidebar-bg);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+}
+
+.drag-region {
+    -webkit-app-region: drag; /* Allows dragging the window by the sidebar */
+}
+
+.sidebar {
+    width: 60px;
+    background: transparent;
+    border-right: none;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between; /* push bottom elements down */
+    padding-top: 32px; 
+    padding-bottom: 16px;
+    z-index: 10;
+}
+.sidebar-bottom {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+
+.accounts-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    align-items: center;
+    -webkit-app-region: no-drag; /* Buttons should be clickable */
+}
+
+.account-item {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.account-item::before {
+    content: '';
+    position: absolute;
+    left: -12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 4px;
+    height: 0px;
+    background-color: #007aff; /* Apple blue */
+    border-radius: 0 4px 4px 0;
+    transition: height 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.account-item.active::before {
+    height: 32px;
+}
+
+.account-item:hover {
+    transform: scale(1.08);
+}
+
+.account-item.active {
+    transform: scale(1);
+}
+
+.icon {
+    width: 100%;
+    height: 100%;
+    border-radius: 12px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: white;
+    font-weight: 600;
+    font-size: 1.1rem;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+}
+
+.bg-gradient-1 {
+    background: linear-gradient(135deg, #FF3B30, #FF9500);
+}
+
+.bg-gradient-2 {
+    background: linear-gradient(135deg, #007AFF, #5856D6);
+}
+
+.add-account {
+    -webkit-app-region: no-drag;
+}
+
+.add-account .icon {
+    background: transparent;
+    color: #8e8e93;
+    border: 2px dashed #c7c7cc;
+    box-shadow: none;
+    text-shadow: none;
+    transition: all 0.2s ease;
+}
+
+@media (prefers-color-scheme: dark) {
+    .add-account .icon {
+        border-color: #48484a;
+    }
+}
+
+.add-account:hover .icon {
+    background: var(--active-bg);
+}
+
+.content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    background: transparent;
+}
+
+.title-bar {
+    height: 28px;
+    width: 100%;
+    -webkit-app-region: drag;
+    background: transparent;
+    border-bottom: none;
+    box-shadow: none;
+    flex-shrink: 0;
+    z-index: 10;
+}
+
+.webview-container {
+    flex: 1;
+    position: relative;
+    width: 100%;
+    border-top-left-radius: 16px;
+    overflow: hidden;
+    border-top: 1px solid var(--border-color);
+    border-left: 1px solid var(--border-color);
+    box-shadow: -4px -4px 15px rgba(0,0,0,0.06);
+    background: var(--bg-color);
+}
+
+@media (prefers-color-scheme: dark) {
+    /* (Removed custom .content background so it matches the body transparently) */
+}
+
+.gmail-view {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+}
+
+.gmail-view.active {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* Badge Styles */
+.badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    background-color: #FF3B30; /* Apple red */
+    color: white;
+    font-size: 11px;
+    font-weight: bold;
+    min-width: 20px;
+    height: 20px;
+    border-radius: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 0 5px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    border: 2px solid var(--sidebar-bg);
+    z-index: 5;
+}
+
+/* Modal Styles */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+}
+
+.modal-overlay.active {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.modal-box {
+    background: var(--bg-color);
+    padding: 24px;
+    border-radius: 16px;
+    width: 320px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+    transform: scale(0.95);
+    transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    border: 1px solid var(--border-color);
+}
+
+.modal-overlay.active .modal-box {
+    transform: scale(1);
+}
+
+.modal-box h3 {
+    margin-bottom: 8px;
+    font-size: 18px;
+    font-weight: 600;
+    color: #111;
+}
+
+@media (prefers-color-scheme: dark) {
+    .modal-box h3, .modal-box p { color: #fff; }
+    .modal-box input { color: #fff; border-color: #48484a; }
+}
+
+.modal-box p {
+    font-size: 13px;
+    color: #666;
+    margin-bottom: 16px;
+}
+
+.modal-box input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background: transparent;
+    font-size: 14px;
+    margin-bottom: 20px;
+    outline: none;
+}
+.modal-box input:focus {
+    border-color: #007aff;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.btn-secondary, .btn-primary {
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    outline: none;
+    transition: all 0.2s;
+}
+
+.btn-secondary {
+    background: transparent;
+    color: #007aff;
+}
+.btn-primary {
+    background: #007aff;
+    color: white;
+}
+.btn-primary:hover { background: #0066d6; }
+.btn-secondary:hover { background: rgba(0, 122, 255, 0.1); }
+
+/* Settings Styles */
+.settings-btn {
+    -webkit-app-region: no-drag;
+}
+.settings-btn .icon {
+    background: transparent;
+    color: #8e8e93;
+    box-shadow: none;
+    text-shadow: none;
+    transition: all 0.2s ease;
+}
+.settings-btn:hover .icon {
+    background: var(--active-bg);
+}
+
+.modal-large {
+    width: 480px;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+}
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+}
+.modal-header h3 {
+    margin-bottom: 0;
+}
+.icon-btn {
+    background: transparent;
+    border: none;
+    color: #888;
+    font-size: 18px;
+    cursor: pointer;
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+}
+.icon-btn:hover { background: var(--active-bg); }
+
+.settings-content {
+    overflow-y: auto;
+    padding-right: 8px;
+}
+.settings-content h4 {
+    font-size: 13px;
+    text-transform: uppercase;
+    color: #888;
+    margin-bottom: 12px;
+    letter-spacing: 0.5px;
+}
+.account-setting-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    background: var(--active-bg);
+    border-radius: 12px;
+    margin-bottom: 12px;
+}
+.avatar-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+.btn-fetch-google {
+    background: transparent;
+    color: #007aff;
+    border: 1px solid #007aff;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+}
+.btn-fetch-google:hover {
+    background: rgba(0, 122, 255, 0.1);
+}
+.account-setting-item .avatar-upload {
+    position: relative;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    cursor: pointer;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+.account-setting-item .avatar-upload img, .account-setting-item .avatar-upload .icon {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.account-setting-item .avatar-upload .overlay {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.5);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: white;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+.account-setting-item .avatar-upload:hover .overlay {
+    opacity: 1;
+}
+.account-setting-item input[type="text"] {
+    flex: 1;
+    margin-bottom: 0;
+    border: 1px solid transparent;
+    background: transparent;
+    font-weight: 500;
+}
+.account-setting-item input[type="text"]:focus {
+    border-color: var(--border-color);
+    background: var(--bg-color);
+}
+.btn-delete {
+    color: #FF3B30;
+}
+.btn-delete:hover {
+    background: rgba(255, 59, 48, 0.1);
+}
+
+.profile-img {
+    width: 100%;
+    height: 100%;
+    border-radius: 14px;
+    object-fit: cover;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
