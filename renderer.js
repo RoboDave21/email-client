@@ -38,6 +38,26 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    // Zoom the active Gmail webview without zooming the UI
+    ipcRenderer.on('zoom-active-webview', (e, direction) => {
+        if (!activeAccountId) return;
+        const wv = document.getElementById(`webview-${activeAccountId}`);
+        if (wv && wv.setZoomLevel) {
+            const applyZoom = (currentZoom) => {
+                if (direction === 'in') wv.setZoomLevel(currentZoom + 0.5);
+                else if (direction === 'out') wv.setZoomLevel(currentZoom - 0.5);
+                else if (direction === 'reset') wv.setZoomLevel(0);
+            };
+            
+            const levelOrPromise = wv.getZoomLevel();
+            if (levelOrPromise && typeof levelOrPromise.then === 'function') {
+                levelOrPromise.then(applyZoom).catch(err => console.log('Zoom error:', err));
+            } else {
+                applyZoom(levelOrPromise || 0);
+            }
+        }
+    });
+
     const accountsList = document.getElementById('accounts-list');
     const webviewContainer = document.getElementById('webview-container');
     const modal = document.getElementById('add-account-modal');
@@ -65,6 +85,75 @@ document.addEventListener('DOMContentLoaded', () => {
     // State
     let accounts = JSON.parse(localStorage.getItem('gmail-accounts')) || [];
     let activeAccountId = null;
+    let draggedAccountId = null;
+
+    function attachDragAndDropHandlers(el, id) {
+        el.addEventListener('dragstart', (e) => {
+            draggedAccountId = id;
+            el.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', id);
+        });
+
+        el.addEventListener('dragend', () => {
+            draggedAccountId = null;
+            el.classList.remove('dragging');
+            document.querySelectorAll('.drag-over').forEach(n => n.classList.remove('drag-over', 'drag-over-top', 'drag-over-bottom'));
+        });
+
+        el.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            if (draggedAccountId !== id) {
+                // Determine if hovering over top or bottom half
+                const rect = el.getBoundingClientRect();
+                const mid = rect.top + rect.height / 2;
+                el.classList.remove('drag-over-top', 'drag-over-bottom');
+                el.classList.add('drag-over');
+                if (e.clientY < mid) {
+                    el.classList.add('drag-over-top');
+                } else {
+                    el.classList.add('drag-over-bottom');
+                }
+            }
+        });
+
+        el.addEventListener('dragleave', () => {
+            el.classList.remove('drag-over', 'drag-over-top', 'drag-over-bottom');
+        });
+
+        el.addEventListener('drop', (e) => {
+            e.preventDefault();
+            el.classList.remove('drag-over', 'drag-over-top', 'drag-over-bottom');
+            
+            if (draggedAccountId && draggedAccountId !== id) {
+                const fromIndex = accounts.findIndex(a => a.id === draggedAccountId);
+                let toIndex = accounts.findIndex(a => a.id === id);
+                
+                // Adjust insertion index based on drop half
+                const rect = el.getBoundingClientRect();
+                if (e.clientY > rect.top + rect.height / 2) {
+                    toIndex++; // drop below
+                }
+                if (fromIndex < toIndex) toIndex--; // compensate for removed element
+
+                if (fromIndex > -1 && toIndex > -1) {
+                    const [moved] = accounts.splice(fromIndex, 1);
+                    accounts.splice(toIndex, 0, moved);
+                    saveAccounts();
+                    
+                    // Reorder DOM without destroying webviews
+                    accounts.forEach(acc => {
+                        const sidebarItem = accountsList.querySelector(`.account-item[data-id="${acc.id}"]`);
+                        if (sidebarItem) accountsList.appendChild(sidebarItem);
+                        
+                        const settingsItem = accountSettingsList.querySelector(`.account-setting-item[data-id="${acc.id}"]`);
+                        if (settingsItem) accountSettingsList.appendChild(settingsItem);
+                    });
+                }
+            }
+        });
+    }
 
     // Gradient classes for variety
     const gradients = [
@@ -120,6 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // data-tooltip statt title: die App zeigt einen eigenen, gestalteten
             // Tooltip, der native wuerde sonst zusaetzlich aufklappen.
             item.setAttribute('data-tooltip', acc.name);
+            item.setAttribute('draggable', 'true');
             
             item.innerHTML = `
                 ${avatarMarkup(acc)}
@@ -130,6 +220,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 activeAccountId = acc.id;
                 updateActiveState();
             });
+            
+            attachDragAndDropHandlers(item, acc.id);
 
             accountsList.appendChild(item);
 
@@ -267,8 +359,11 @@ document.addEventListener('DOMContentLoaded', () => {
         accounts.forEach(acc => {
             const row = document.createElement('div');
             row.className = 'account-setting-item';
+            row.setAttribute('data-id', acc.id);
+            row.setAttribute('draggable', 'true');
             
             row.innerHTML = `
+                <div class="drag-handle" title="Account verschieben"><i class="fa-solid fa-grip-vertical"></i></div>
                 <div class="avatar-slot">
                     <div class="avatar-upload" data-id="${acc.id}" title="Profilbild ändern">
                         ${avatarMarkup(acc)}
@@ -286,6 +381,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
             `;
             
+            attachDragAndDropHandlers(row, acc.id);
             accountSettingsList.appendChild(row);
         });
 

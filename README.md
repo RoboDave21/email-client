@@ -5,9 +5,9 @@ eigenen `<webview>` mit eigener Session-Partition, dazu eine schlanke
 Seitenleiste im Apple-nahen Glasdesign. Ersetzt WebCatalog, ohne dessen
 Update-Nerverei.
 
-**Stand:** Version 1.0.1, funktionsfähig und als Installer gebaut.
+**Stand:** Version 1.0.2, funktionsfähig und als Installer gebaut.
 Der Fehler mit dem Taskleisten-Symbol wurde erfolgreich behoben, siehe
-[docs/taskleisten-icon.md](docs/taskleisten-icon.md).
+[docs/taskleisten-icon.md](docs/taskleisten-icon.md). In Version 1.0.2 wurden Drag & Drop-Sortierung, Zoom-Shortcuts und das Gmail 2020 Logo ergänzt.
 
 ---
 
@@ -117,6 +117,12 @@ mit Copy-Paste aber möglich — dort unterschiedliche Texte verwenden.
 * **Profilbild aus Google übernehmen:** liest Name, Adresse und Bild aus dem
   `aria-label` des Konto-Schalters (`Google-Konto: Name (mail@example.com)`),
   ersatzweise die Adresse aus dem Seitentitel.
+* **Drag & Drop:** Konten lassen sich sowohl in der Seitenleiste als auch im
+  Einstellungsmenü frei per Maus sortieren. Das UI aktualisiert sich dabei synchron
+  ohne die E-Mail-Sitzungen (WebViews) neu zu laden.
+* **Zoom-Steuerung:** Die Tastenkürzel `Strg +`, `Strg -` und `Strg 0` zoomen gezielt
+  nur die Gmail-Oberfläche, während das eigene UI (Seitenleiste, Menüs) gestochen scharf
+  und maßstabsgetreu bleibt.
 
 ---
 

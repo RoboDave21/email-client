@@ -243,6 +243,33 @@ body {
     transform: scale(1);
 }
 
+.account-item.dragging {
+    opacity: 0.4;
+    transform: scale(0.9);
+}
+
+.account-item.drag-over-top::after {
+    content: '';
+    position: absolute;
+    top: -8px;
+    left: 0;
+    width: 100%;
+    height: 3px;
+    background: var(--blue);
+    border-radius: 2px;
+}
+
+.account-item.drag-over-bottom::after {
+    content: '';
+    position: absolute;
+    bottom: -8px;
+    left: 0;
+    width: 100%;
+    height: 3px;
+    background: var(--blue);
+    border-radius: 2px;
+}
+
 .icon {
     width: 100%;
     height: 100%;
@@ -641,7 +668,7 @@ body {
     max-height: 82vh;
     display: flex;
     flex-direction: column;
-    padding: 24px 10px 22px 24px;
+    padding: 24px 10px 10px 24px;
     /* rechts schmaler: die Scrollleiste sitzt im Innenabstand */
 }
 
@@ -693,9 +720,10 @@ body {
     overflow-y: auto;
     overflow-x: hidden;
     padding-right: 14px;
+    padding-bottom: 14px;
     /* Inhalt am Rand sanft ausblenden statt hart abschneiden */
-    mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
 }
 
 .settings-content::-webkit-scrollbar {
@@ -782,6 +810,39 @@ body {
 .account-setting-item:hover {
     background: var(--fill-hover);
     border-color: var(--separator);
+}
+
+.account-setting-item.dragging {
+    opacity: 0.5;
+    box-shadow: var(--shadow-icon-hover);
+    z-index: 10;
+}
+
+.account-setting-item.drag-over-top {
+    border-top: 2px solid var(--blue);
+}
+
+.account-setting-item.drag-over-bottom {
+    border-bottom: 2px solid var(--blue);
+}
+
+.drag-handle {
+    color: var(--text-tertiary);
+    cursor: grab;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+    font-size: 16px;
+    transition: color 0.2s ease;
+}
+
+.drag-handle:hover {
+    color: var(--text);
+}
+
+.drag-handle:active {
+    cursor: grabbing;
 }
 
 /* Der Rahmen um Bild und Entfernen-Knopf: er darf nicht beschneiden, damit der

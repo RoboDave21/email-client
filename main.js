@@ -196,6 +196,31 @@ app.setAppUserModelId("de.davidgrbic.gmailworkspace");
 app.on('web-contents-created', (event, contents) => {
   applyLinkPolicy(contents);
 
+  contents.on('before-input-event', (event, input) => {
+    if (input.control && input.type === 'keyDown') {
+      const isZoomIn = input.key === '+' || input.key === '=';
+      const isZoomOut = input.key === '-';
+      const isZoomReset = input.key === '0';
+
+      if (isZoomIn || isZoomOut || isZoomReset) {
+        event.preventDefault();
+        
+        if (contents.getType() === 'webview') {
+          const currentZoom = contents.getZoomLevel();
+          if (isZoomIn) contents.setZoomLevel(currentZoom + 0.5);
+          else if (isZoomOut) contents.setZoomLevel(currentZoom - 0.5);
+          else if (isZoomReset) contents.setZoomLevel(0);
+        } else {
+          const mainWindow = BrowserWindow.getAllWindows()[0];
+          if (mainWindow) {
+            let direction = isZoomIn ? 'in' : (isZoomOut ? 'out' : 'reset');
+            mainWindow.webContents.send('zoom-active-webview', direction);
+          }
+        }
+      }
+    }
+  });
+
   if (contents.getType() === 'webview') {
     contents.on('did-fail-load', (e, code, description, url, isMainFrame) => {
       if (isMainFrame && code !== -3) { // -3 = vom Benutzer abgebrochen
