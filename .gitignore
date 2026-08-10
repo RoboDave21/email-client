@@ -1,2 +1,5 @@
 node_modules/
 .DS_Store
+
+# Fertige Installer und Zwischenstände des Builds
+dist/

@@ -1,14 +1,74 @@
 {
   "name": "gmail-workspace",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Multi-account Gmail client",
   "main": "main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "test": "node test/notification-text.test.js",
+    "build": "electron-builder --win --publish never",
+    "release": "electron-builder --win --publish always"
   },
   "author": "",
   "license": "ISC",
+  "build": {
+    "appId": "de.davidgrbic.gmailworkspace",
+    "productName": "Gmail Workspace",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "**/*",
+      "!test/**",
+      "!dist/**",
+      "!README.md"
+    ],
+    "extraResources": [
+      {
+        "from": "assets/icon.png",
+        "to": "icon.png"
+      },
+      {
+        "from": "assets/icon.ico",
+        "to": "icon.ico"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Gmail Workspace",
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "RoboDave21",
+        "repo": "email-client-releases",
+        "releaseType": "release"
+      }
+    ]
+  },
   "devDependencies": {
-    "electron": "^43.3.0"
+    "@fortawesome/fontawesome-free": "^6.4.0",
+    "cropperjs": "^1.5.13",
+    "electron": "^43.3.0",
+    "electron-builder": "^26.15.3"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.9"
   }
 }

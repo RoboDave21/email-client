@@ -4,13 +4,37 @@ const { ipcRenderer } = require('electron');
 document.addEventListener('DOMContentLoaded', () => {
     ipcRenderer.on('switch-to-webview', (e, webContentsId) => {
         const webviews = document.querySelectorAll('webview');
+        let found = false;
+        
         for (let wv of webviews) {
-            if (wv.getWebContentsId() === webContentsId) {
-                const accId = wv.id.replace('webview-', '');
-                const accBtn = document.getElementById(`acc-${accId}`);
-                if (accBtn) accBtn.click();
-                break;
+            try {
+                if (wv.getWebContentsId && wv.getWebContentsId() === webContentsId) {
+                    const accId = wv.id.replace('webview-', '');
+                    activeAccountId = accId;
+                    updateActiveState();
+                    found = true;
+                    break;
+                }
+            } catch(err) {
+                // webview might not be ready yet, skip
             }
+        }
+        
+        // Retry once after a short delay if webview wasn't found (may not be ready)
+        if (!found) {
+            setTimeout(() => {
+                const webviews2 = document.querySelectorAll('webview');
+                for (let wv of webviews2) {
+                    try {
+                        if (wv.getWebContentsId && wv.getWebContentsId() === webContentsId) {
+                            const accId = wv.id.replace('webview-', '');
+                            activeAccountId = accId;
+                            updateActiveState();
+                            break;
+                        }
+                    } catch(err) {}
+                }
+            }, 300);
         }
     });
 
@@ -43,11 +67,41 @@ document.addEventListener('DOMContentLoaded', () => {
     let activeAccountId = null;
 
     // Gradient classes for variety
-    const gradients = ['bg-gradient-1', 'bg-gradient-2'];
+    const gradients = [
+        'bg-gradient-1', 'bg-gradient-2', 'bg-gradient-3',
+        'bg-gradient-4', 'bg-gradient-5', 'bg-gradient-6'
+    ];
     let gradientCounter = 0;
 
     function saveAccounts() {
         localStorage.setItem('gmail-accounts', JSON.stringify(accounts));
+    }
+
+    // Kontonamen, Adressen und Bild-URLs landen per innerHTML im Dokument.
+    // Ohne Maskierung koennte ein Anführungszeichen aus dem Attribut ausbrechen
+    // und Markup einschleusen - in diesem Fenster mit Node-Zugriff waere das
+    // gravierend. Die Werte stammen aus Eingaben und aus dem Gmail-DOM.
+    function escapeHtml(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    // Ohne eigenes Profilbild zeigt die Kachel den ersten Buchstaben des Namens.
+    function accountInitial(name) {
+        return (name || '').trim().charAt(0).toUpperCase() || '?';
+    }
+
+    function avatarMarkup(acc) {
+        // Nur die selbst vergebenen Verlaufsklassen zulassen, damit über
+        // acc.color keine fremden Klassen ins Markup gelangen.
+        const gradient = gradients.includes(acc.color) ? acc.color : gradients[0];
+        return acc.image
+            ? `<img src="${escapeHtml(acc.image)}" class="profile-img" alt="">`
+            : `<div class="icon ${gradient}">${escapeHtml(accountInitial(acc.name))}</div>`;
     }
 
     function renderAccounts() {
@@ -63,15 +117,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const item = document.createElement('div');
             item.className = `account-item ${acc.id === activeAccountId ? 'active' : ''}`;
             item.setAttribute('data-id', acc.id);
-            item.title = acc.name;
+            // data-tooltip statt title: die App zeigt einen eigenen, gestalteten
+            // Tooltip, der native wuerde sonst zusaetzlich aufklappen.
+            item.setAttribute('data-tooltip', acc.name);
             
-            const initial = acc.name.charAt(0).toUpperCase();
-            const avatarHtml = acc.image ? 
-                `<img src="${acc.image}" class="profile-img">` : 
-                `<div class="icon ${acc.color}">${initial}</div>`;
-
             item.innerHTML = `
-                ${avatarHtml}
+                ${avatarMarkup(acc)}
                 <div class="badge" id="badge-${acc.id}" style="display: none;">0</div>
             `;
             
@@ -94,16 +145,32 @@ document.addEventListener('DOMContentLoaded', () => {
             
             // Listen for title changes to update badge
             webview.addEventListener('page-title-updated', (e) => {
-                const title = e.title;
-                const match = title.match(/\((\d+)\)/);
                 const badge = document.getElementById(`badge-${acc.id}`);
-                if (badge) {
-                    if (match && match[1]) {
-                        badge.innerText = match[1];
-                        badge.style.display = 'flex';
-                    } else {
-                        badge.style.display = 'none';
-                    }
+                if (!badge) return;
+
+                const match = e.title.match(/\((\d+)\)/);
+                if (!match) {
+                    badge.style.display = 'none';
+                    badge.dataset.count = '';
+                    return;
+                }
+
+                const count = parseInt(match[1], 10);
+                const label = count > 99 ? '99+' : String(count);
+                const wasVisible = badge.style.display === 'flex';
+                const changed = badge.dataset.count !== label;
+
+                badge.innerText = label;
+                badge.style.display = 'flex';
+                badge.dataset.count = label;
+
+                // War die Bubble schon sichtbar, spielt die Einblend-Animation
+                // nicht erneut - dann kurz "bump" auslösen, damit eine neue Mail
+                // auch am aktiven Konto auffällt.
+                if (wasVisible && changed) {
+                    badge.classList.remove('bump');
+                    void badge.offsetWidth; // Reflow erzwingen, sonst startet die Animation nicht neu
+                    badge.classList.add('bump');
                 }
             });
 
@@ -162,6 +229,28 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.key === 'Escape') btnCancel.click();
     });
 
+    // --- DARSTELLUNG (Hell / Dunkel / System) ---
+    // Umgesetzt über nativeTheme im Main-Prozess: dann folgen die Oberfläche,
+    // die Fensterknöpfe und die eingebetteten Gmail-Ansichten derselben Wahl.
+    const themeSwitch = document.getElementById('theme-switch');
+    const THEMES = ['system', 'light', 'dark'];
+
+    function applyTheme(preference) {
+        const theme = THEMES.includes(preference) ? preference : 'system';
+        localStorage.setItem('gmail-theme', theme);
+        ipcRenderer.send('set-theme', theme);
+        themeSwitch.querySelectorAll('.segment').forEach(segment => {
+            segment.classList.toggle('active', segment.dataset.theme === theme);
+        });
+    }
+
+    themeSwitch.addEventListener('click', (e) => {
+        const segment = e.target.closest('.segment');
+        if (segment) applyTheme(segment.dataset.theme);
+    });
+
+    applyTheme(localStorage.getItem('gmail-theme') || 'system');
+
     // --- SETTINGS LOGIC ---
     btnSettings.addEventListener('click', () => {
         renderSettings();
@@ -179,21 +268,22 @@ document.addEventListener('DOMContentLoaded', () => {
             const row = document.createElement('div');
             row.className = 'account-setting-item';
             
-            const initial = acc.name.charAt(0).toUpperCase();
-            const avatarContent = acc.image ? 
-                `<img src="${acc.image}" class="profile-img">` : 
-                `<div class="icon ${acc.color}">${initial}</div>`;
-            
             row.innerHTML = `
-                <div class="avatar-controls">
-                    <div class="avatar-upload" title="Profilbild ändern" data-id="${acc.id}">
-                        ${avatarContent}
+                <div class="avatar-slot">
+                    <div class="avatar-upload" data-id="${acc.id}" title="Profilbild ändern">
+                        ${avatarMarkup(acc)}
                         <div class="overlay"><i class="fa-solid fa-camera"></i></div>
                     </div>
-                    <button class="btn-fetch-google" data-id="${acc.id}" title="Aus Google-Konto übernehmen"><i class="fa-brands fa-google"></i> Fetch</button>
+                    ${acc.image ? `<button class="avatar-remove" data-id="${acc.id}" title="Profilbild entfernen"><i class="fa-solid fa-xmark"></i></button>` : ''}
                 </div>
-                <input type="text" value="${acc.name}" data-id="${acc.id}" class="account-name-edit" placeholder="Name">
-                <button class="icon-btn btn-delete" data-id="${acc.id}" title="Account entfernen"><i class="fa-solid fa-trash"></i></button>
+                <div class="account-fields">
+                    <input type="text" value="${escapeHtml(acc.name)}" data-id="${acc.id}" class="account-name-edit" placeholder="Name">
+                    ${acc.email ? `<span class="account-email" title="${escapeHtml(acc.email)}">${escapeHtml(acc.email)}</span>` : ''}
+                </div>
+                <div class="account-actions">
+                    <button class="btn-fetch-google" data-id="${acc.id}" title="Name, E-Mail-Adresse und Profilbild aus dem Google-Konto übernehmen"><i class="fa-brands fa-google"></i> Übernehmen</button>
+                    <button class="icon-btn btn-delete" data-id="${acc.id}" title="Account entfernen"><i class="fa-solid fa-trash"></i></button>
+                </div>
             `;
             
             accountSettingsList.appendChild(row);
@@ -207,57 +297,114 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        // Google Fetch Auto-Profile Picture
+        // Eigenes Profilbild entfernen: die App fällt auf die farbige Kachel
+        // mit dem Anfangsbuchstaben zurück.
+        document.querySelectorAll('.avatar-remove').forEach(el => {
+            el.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const acc = accounts.find(a => a.id === el.getAttribute('data-id'));
+                if (!acc) return;
+
+                delete acc.image;
+                saveAccounts();
+                renderSettings();
+                renderAccounts();
+            });
+        });
+
+        // Google Fetch: Profilbild, Name und E-Mail-Adresse übernehmen
         document.querySelectorAll('.btn-fetch-google').forEach(el => {
             el.addEventListener('click', () => {
                 const id = el.getAttribute('data-id');
                 const targetWebview = document.getElementById(`webview-${id}`);
-                
-                if (targetWebview) {
-                    const script = `
-                        (function() {
-                            try {
-                                const profileAnchor = document.querySelector('a[href*="SignOutOptions"]');
-                                const profileImg = profileAnchor ? profileAnchor.querySelector('img') : null;
-                                if (profileImg && profileImg.src) return profileImg.src;
-                                
+                if (!targetWebview) return;
+
+                // Gmail hinterlegt Name und Adresse gemeinsam im aria-label des
+                // Konto-Schalters, z. B. "Google-Konto: David Grbic (mail@example.com)".
+                const script = `
+                    (function() {
+                        const result = { image: null, name: '', email: '' };
+                        try {
+                            const profileAnchor = document.querySelector('a[href*="SignOutOptions"]');
+
+                            if (profileAnchor) {
+                                const profileImg = profileAnchor.querySelector('img');
+                                if (profileImg && profileImg.src) result.image = profileImg.src;
+
+                                const label = profileAnchor.getAttribute('aria-label') || '';
+                                const email = label.match(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/);
+                                if (email) result.email = email[0];
+                                const name = label.match(/:\\s*([^(]+?)\\s*\\(/);
+                                if (name) result.name = name[1].trim();
+                            }
+
+                            if (!result.image) {
                                 const imgs = Array.from(document.querySelectorAll('img'));
                                 const fallbackImg = imgs.find(img => img.src && (img.src.includes('googleusercontent.com/a') || img.src.includes('googleusercontent.com/s96')));
-                                return fallbackImg ? fallbackImg.src : null;
-                            } catch(e) {
-                                return null;
+                                if (fallbackImg) result.image = fallbackImg.src;
                             }
-                        })();
-                    `;
-                    targetWebview.executeJavaScript(script).then(src => {
-                        if (src) {
-                            // High-res fix: replace size parameters for high quality (e.g., s192-c instead of s32-c)
-                            const highResSrc = src.replace(/(\/|=)s\d+-c/, '$1s192-c');
-                            
-                            const acc = accounts.find(a => a.id === id);
-                            if (acc) {
-                                acc.image = highResSrc;
-                                saveAccounts();
-                                renderSettings();
-                                renderAccounts();
+
+                            // Der Seitentitel endet auf die Adresse: "Posteingang - mail@example.com - Gmail"
+                            if (!result.email) {
+                                const fromTitle = document.title.match(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/);
+                                if (fromTitle) result.email = fromTitle[0];
                             }
-                        } else {
-                            alert("Kein Google-Profilbild gefunden. Bitte stellen Sie sicher, dass Sie im Hintergrund (oder nach Schließen der Einstellungen) bereits eingeloggt sind.");
-                        }
-                    }).catch(err => {
-                        alert("Fehler beim Abrufen des Bildes: " + err.message);
-                    });
-                }
+                        } catch (e) { /* Teilergebnis ist besser als keins */ }
+                        return result;
+                    })();
+                `;
+
+                targetWebview.executeJavaScript(script).then(result => {
+                    const acc = accounts.find(a => a.id === id);
+                    if (!acc) return;
+
+                    if (!result || (!result.image && !result.email && !result.name)) {
+                        alert("Es konnten keine Daten aus dem Google-Konto gelesen werden. Bitte stellen Sie sicher, dass dieser Account bereits eingeloggt und geladen ist.");
+                        return;
+                    }
+
+                    if (result.image) {
+                        // High-res fix: replace size parameters for high quality (e.g., s192-c instead of s32-c)
+                        acc.image = result.image.replace(/(\/|=)s\d+-c/, '$1s192-c');
+                    }
+                    if (result.name) acc.name = result.name;
+                    if (result.email) acc.email = result.email;
+
+                    saveAccounts();
+                    renderSettings();
+                    renderAccounts();
+                }).catch(err => {
+                    alert("Fehler beim Abrufen der Kontodaten: " + err.message);
+                });
             });
         });
 
         document.querySelectorAll('.account-name-edit').forEach(el => {
+            const id = el.getAttribute('data-id');
+
+            // Beim Tippen läuft der Buchstabe auf beiden Kacheln direkt mit.
+            // Neu gerendert wird dabei nichts, sonst verliert das Feld den Fokus.
+            el.addEventListener('input', (e) => {
+                const initial = accountInitial(e.target.value);
+
+                const rowIcon = el.closest('.account-setting-item').querySelector('.avatar-upload .icon');
+                if (rowIcon) rowIcon.textContent = initial;
+
+                const sidebarItem = accountsList.querySelector(`.account-item[data-id="${id}"]`);
+                if (sidebarItem) {
+                    const sidebarIcon = sidebarItem.querySelector('.icon');
+                    if (sidebarIcon) sidebarIcon.textContent = initial;
+                    sidebarItem.setAttribute('data-tooltip', e.target.value.trim());
+                }
+            });
+
             el.addEventListener('change', (e) => {
-                const id = el.getAttribute('data-id');
                 const acc = accounts.find(a => a.id === id);
                 if (acc) {
                     acc.name = e.target.value.trim() || acc.name; // don't allow empty
+                    e.target.value = acc.name;
                     saveAccounts();
+                    renderAccounts();
                 }
             });
         });

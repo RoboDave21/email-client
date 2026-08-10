@@ -1,18 +1,95 @@
+/* ============================================================================
+   Design Tokens
+   Orientiert an Apples System-Farben: gestufte Text- und Fuellfarben statt
+   fester Grauwerte, damit beide Themes automatisch stimmig bleiben.
+   ========================================================================= */
+
 :root {
-    --bg-color: #f5f5f7; /* Apple light gray */
-    --sidebar-bg: rgba(255, 255, 255, 0.65); /* Glassmorphism */
-    --border-color: rgba(0, 0, 0, 0.08);
-    --active-bg: rgba(0, 0, 0, 0.05);
+    color-scheme: light dark;
+
+    /* Flaechen */
+    --bg: #e9e9ec;
+    --chrome: rgba(255, 255, 255, 0.68);
+    /* Seitenleiste, Titelleiste (durchscheinend) */
+    --chrome-solid: #f1f1f3;
+    /* undurchsichtige Entsprechung, fuer Ringe und Ausschnitte */
+    --surface: #fbfbfd;
+    --fill: rgba(120, 120, 128, 0.10);
+    --fill-hover: rgba(120, 120, 128, 0.16);
+    --fill-strong: rgba(120, 120, 128, 0.24);
+
+    /* Text */
+    --text: #1d1d1f;
+    --text-secondary: rgba(60, 60, 67, 0.70);
+    --text-tertiary: rgba(60, 60, 67, 0.40);
+
+    /* Linien */
+    --separator: rgba(60, 60, 67, 0.12);
+    --border: rgba(0, 0, 0, 0.08);
+
+    /* Akzente */
+    --blue: #007aff;
+    --blue-hover: #0a6fe0;
+    --blue-soft: rgba(0, 122, 255, 0.10);
+    --red: #ff3b30;
+    --red-soft: rgba(255, 59, 48, 0.10);
+
+    /* Radien */
+    --r-icon: 11px;
+    --r-sm: 8px;
+    --r-md: 12px;
+    --r-lg: 16px;
+    --r-xl: 22px;
+
+    /* Schatten */
+    --shadow-icon: 0 1px 2px rgba(0, 0, 0, 0.10), 0 4px 10px rgba(0, 0, 0, 0.10);
+    --shadow-icon-hover: 0 2px 5px rgba(0, 0, 0, 0.13), 0 10px 24px rgba(0, 0, 0, 0.18);
+    --shadow-modal: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 30px 70px rgba(0, 0, 0, 0.26);
+    --shadow-tooltip: 0 4px 16px rgba(0, 0, 0, 0.20);
+
+    /* Bewegung */
+    --ease-out: cubic-bezier(0.32, 0.72, 0, 1);
+    --ease-spring: cubic-bezier(0.22, 1.35, 0.36, 1);
+
+    --tooltip-bg: rgba(28, 28, 30, 0.92);
+    --tooltip-text: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --bg-color: #1c1c1e; /* Apple dark gray */
-        --sidebar-bg: rgba(40, 40, 40, 0.55); /* Glassmorphism */
-        --border-color: rgba(255, 255, 255, 0.1);
-        --active-bg: rgba(255, 255, 255, 0.1);
+        --bg: #121214;
+        --chrome: rgba(42, 42, 46, 0.60);
+        --chrome-solid: #29292d;
+        --surface: #1f1f23;
+        --fill: rgba(120, 120, 128, 0.20);
+        --fill-hover: rgba(120, 120, 128, 0.30);
+        --fill-strong: rgba(120, 120, 128, 0.40);
+
+        --text: #f5f5f7;
+        --text-secondary: rgba(235, 235, 245, 0.62);
+        --text-tertiary: rgba(235, 235, 245, 0.34);
+
+        --separator: rgba(235, 235, 245, 0.12);
+        --border: rgba(255, 255, 255, 0.10);
+
+        --blue: #0a84ff;
+        --blue-hover: #339dff;
+        --blue-soft: rgba(10, 132, 255, 0.16);
+        --red: #ff453a;
+        --red-soft: rgba(255, 69, 58, 0.16);
+
+        --shadow-icon: 0 1px 2px rgba(0, 0, 0, 0.30), 0 4px 12px rgba(0, 0, 0, 0.35);
+        --shadow-icon-hover: 0 2px 6px rgba(0, 0, 0, 0.35), 0 12px 28px rgba(0, 0, 0, 0.50);
+        --shadow-modal: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 30px 70px rgba(0, 0, 0, 0.65);
+
+        --tooltip-bg: rgba(245, 245, 247, 0.94);
+        --tooltip-text: #1d1d1f;
     }
 }
+
+/* ============================================================================
+   Basis
+   ========================================================================= */
 
 * {
     box-sizing: border-box;
@@ -21,37 +98,68 @@
 }
 
 body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background-color: var(--bg-color);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text",
+        "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
     height: 100vh;
     overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+::selection {
+    background: var(--blue-soft);
+}
+
+:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
 }
 
 .app-container {
     display: flex;
     height: 100vh;
-    background: var(--sidebar-bg);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
+    background: var(--chrome);
+    backdrop-filter: blur(30px) saturate(180%);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
 }
 
 .drag-region {
-    -webkit-app-region: drag; /* Allows dragging the window by the sidebar */
+    -webkit-app-region: drag;
+    /* Allows dragging the window by the sidebar */
 }
+
+/* ============================================================================
+   Seitenleiste
+   ========================================================================= */
 
 .sidebar {
     width: 60px;
     background: transparent;
-    border-right: none;
-    box-shadow: none;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: space-between; /* push bottom elements down */
-    padding-top: 32px; 
+    justify-content: space-between;
+    /* push bottom elements down */
+    padding-top: 32px;
     padding-bottom: 16px;
-    z-index: 10;
+    z-index: 30;
+    /* muss ueber dem Webview liegen, sonst werden Tooltips verdeckt */
 }
+
+.sidebar-top {
+    -webkit-app-region: drag;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.sidebar-header {
+    height: 4px;
+}
+
 .sidebar-bottom {
     display: flex;
     flex-direction: column;
@@ -62,43 +170,73 @@ body {
 .accounts-list {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
     width: 100%;
     align-items: center;
-    -webkit-app-region: no-drag; /* Buttons should be clickable */
+    -webkit-app-region: no-drag;
+    /* Buttons should be clickable */
 }
+
+/* --- Account-Kacheln ----------------------------------------------------- */
 
 .account-item {
     position: relative;
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-icon);
     cursor: pointer;
     display: flex;
     justify-content: center;
     align-items: center;
-    transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+    transition: transform 0.32s var(--ease-spring), opacity 0.2s ease;
 }
 
+/* Inaktive Konten treten zurueck - das aktive ist dadurch sofort erkennbar.
+   Gedimmt wird nur die Kachel selbst, nie die Bubble: die Zahl ungelesener
+   Nachrichten muss auf jedem Konto gleich deutlich lesbar bleiben. */
+.accounts-list .account-item > .icon,
+.accounts-list .account-item > .profile-img {
+    opacity: 0.7;
+    transition: opacity 0.2s ease, box-shadow 0.3s var(--ease-out);
+}
+
+.accounts-list .account-item:hover > .icon,
+.accounts-list .account-item:hover > .profile-img,
+.accounts-list .account-item.active > .icon,
+.accounts-list .account-item.active > .profile-img {
+    opacity: 1;
+}
+
+/* Aktiv-Indikator am linken Rand */
 .account-item::before {
     content: '';
     position: absolute;
     left: -12px;
     top: 50%;
+    width: 3px;
+    height: 0;
     transform: translateY(-50%);
-    width: 4px;
-    height: 0px;
-    background-color: #007aff; /* Apple blue */
-    border-radius: 0 4px 4px 0;
-    transition: height 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    background-color: var(--blue);
+    border-radius: 0 3px 3px 0;
+    transition: height 0.36s var(--ease-spring);
 }
 
 .account-item.active::before {
-    height: 32px;
+    height: 20px;
+}
+
+.accounts-list .account-item:hover:not(.active)::before {
+    height: 10px;
+    background-color: var(--text-tertiary);
 }
 
 .account-item:hover {
-    transform: scale(1.08);
+    transform: scale(1.07);
+}
+
+.account-item:active {
+    transform: scale(0.94);
+    transition-duration: 0.09s;
 }
 
 .account-item.active {
@@ -108,47 +246,192 @@ body {
 .icon {
     width: 100%;
     height: 100%;
-    border-radius: 12px;
+    border-radius: var(--r-icon);
     display: flex;
     justify-content: center;
     align-items: center;
     color: white;
-    font-weight: 600;
-    font-size: 1.1rem;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
-    text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    font-weight: 590;
+    font-size: 15px;
+    letter-spacing: 0.01em;
+    /* feine Innenkante oben: laesst die Kachel wie geschliffenes Glas wirken */
+    box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.35),
+        inset 0 0 0 0.5px rgba(0, 0, 0, 0.06),
+        var(--shadow-icon);
+    transition: box-shadow 0.3s var(--ease-out);
+}
+
+.account-item:hover .icon {
+    box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.35),
+        inset 0 0 0 0.5px rgba(0, 0, 0, 0.06),
+        var(--shadow-icon-hover);
+}
+
+.profile-img {
+    width: 100%;
+    height: 100%;
+    border-radius: var(--r-icon);
+    object-fit: cover;
+    box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.10), var(--shadow-icon);
+    transition: box-shadow 0.3s var(--ease-out);
+}
+
+.account-item:hover .profile-img {
+    box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.10), var(--shadow-icon-hover);
 }
 
 .bg-gradient-1 {
-    background: linear-gradient(135deg, #FF3B30, #FF9500);
+    background: linear-gradient(140deg, #ff6a5b 0%, #ff3b30 55%, #ff9500 100%);
 }
 
 .bg-gradient-2 {
-    background: linear-gradient(135deg, #007AFF, #5856D6);
+    background: linear-gradient(140deg, #3aa0ff 0%, #007aff 55%, #5856d6 100%);
 }
 
-.add-account {
+.bg-gradient-3 {
+    background: linear-gradient(140deg, #4ddb9a 0%, #34c759 55%, #0fa5a5 100%);
+}
+
+.bg-gradient-4 {
+    background: linear-gradient(140deg, #c46bff 0%, #af52de 55%, #6a4bff 100%);
+}
+
+.bg-gradient-5 {
+    background: linear-gradient(140deg, #ffc84d 0%, #ff9f0a 55%, #ff6b2c 100%);
+}
+
+.bg-gradient-6 {
+    background: linear-gradient(140deg, #7ad4ff 0%, #32ade6 55%, #0a84ff 100%);
+}
+
+/* --- Werkzeug-Kacheln (Hinzufuegen, Einstellungen) ----------------------- */
+
+.add-account,
+.settings-btn {
     -webkit-app-region: no-drag;
 }
 
-.add-account .icon {
-    background: transparent;
-    color: #8e8e93;
-    border: 2px dashed #c7c7cc;
-    box-shadow: none;
-    text-shadow: none;
-    transition: all 0.2s ease;
+.sidebar-top .add-account {
+    margin-top: 14px;
 }
 
-@media (prefers-color-scheme: dark) {
-    .add-account .icon {
-        border-color: #48484a;
-    }
+.add-account .icon,
+.settings-btn .icon {
+    background: var(--fill);
+    color: var(--text-tertiary);
+    font-size: 14px;
+    box-shadow: inset 0 0 0 0.5px var(--separator);
+    transition: background 0.2s ease, color 0.2s ease, transform 0.4s var(--ease-out);
 }
 
 .add-account:hover .icon {
-    background: var(--active-bg);
+    background: var(--blue-soft);
+    color: var(--blue);
 }
+
+.settings-btn:hover .icon {
+    background: var(--fill-hover);
+    color: var(--text-secondary);
+}
+
+.settings-btn:hover .icon i {
+    transform: rotate(45deg);
+}
+
+.settings-btn .icon i {
+    transition: transform 0.5s var(--ease-spring);
+}
+
+/* --- Benachrichtigungs-Bubble -------------------------------------------- */
+
+.badge {
+    position: absolute;
+    top: -5px;
+    right: -6px;
+    background: linear-gradient(180deg, #ff5f57 0%, var(--red) 100%);
+    color: white;
+    font-size: 11px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    min-width: 18px;
+    height: 18px;
+    border-radius: 9px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 0 5px;
+    /* Ring in Leistenfarbe: die Bubble wirkt aus der Kachel ausgestanzt */
+    box-shadow: 0 0 0 2px var(--chrome-solid),
+        0 1px 3px rgba(0, 0, 0, 0.25),
+        0 0 12px rgba(255, 59, 48, 0.35);
+    z-index: 5;
+    animation: badge-pop 0.42s var(--ease-spring);
+}
+
+/* Wird beim Hochzaehlen kurz neu ausgeloest (siehe renderer.js). */
+.badge.bump {
+    animation: badge-bump 0.42s var(--ease-spring);
+}
+
+@keyframes badge-pop {
+    from {
+        transform: scale(0);
+        opacity: 0;
+    }
+
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+@keyframes badge-bump {
+
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    45% {
+        transform: scale(1.28);
+    }
+}
+
+/* --- Tooltips ------------------------------------------------------------ */
+
+[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: calc(100% + 12px);
+    top: 50%;
+    transform: translateY(-50%) translateX(-4px);
+    background: var(--tooltip-bg);
+    color: var(--tooltip-text);
+    padding: 5px 9px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    box-shadow: var(--shadow-tooltip);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: opacity 0.18s ease, transform 0.28s var(--ease-spring);
+    z-index: 60;
+}
+
+[data-tooltip]:hover::after {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+    transition-delay: 0.28s;
+}
+
+/* ============================================================================
+   Hauptbereich
+   ========================================================================= */
 
 .content {
     flex: 1;
@@ -163,8 +446,6 @@ body {
     width: 100%;
     -webkit-app-region: drag;
     background: transparent;
-    border-bottom: none;
-    box-shadow: none;
     flex-shrink: 0;
     z-index: 10;
 }
@@ -173,16 +454,13 @@ body {
     flex: 1;
     position: relative;
     width: 100%;
-    border-top-left-radius: 16px;
+    border-top-left-radius: var(--r-lg);
     overflow: hidden;
-    border-top: 1px solid var(--border-color);
-    border-left: 1px solid var(--border-color);
-    box-shadow: -4px -4px 15px rgba(0,0,0,0.06);
-    background: var(--bg-color);
-}
-
-@media (prefers-color-scheme: dark) {
-    /* (Removed custom .content background so it matches the body transparently) */
+    border-top: 0.5px solid var(--border);
+    border-left: 0.5px solid var(--border);
+    box-shadow: -1px -1px 0 rgba(255, 255, 255, 0.06),
+        -8px -8px 30px rgba(0, 0, 0, 0.08);
+    background: var(--bg);
 }
 
 .gmail-view {
@@ -193,7 +471,7 @@ body {
     height: 100%;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.35s ease;
+    transition: opacity 0.3s var(--ease-out);
 }
 
 .gmail-view.active {
@@ -201,44 +479,23 @@ body {
     pointer-events: auto;
 }
 
-/* Badge Styles */
-.badge {
-    position: absolute;
-    top: -4px;
-    right: -4px;
-    background-color: #FF3B30; /* Apple red */
-    color: white;
-    font-size: 11px;
-    font-weight: bold;
-    min-width: 20px;
-    height: 20px;
-    border-radius: 10px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 0 5px;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-    border: 2px solid var(--sidebar-bg);
-    z-index: 5;
-}
+/* ============================================================================
+   Modals
+   ========================================================================= */
 
-/* Modal Styles */
 .modal-overlay {
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.4);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    inset: 0;
+    background: rgba(0, 0, 0, 0.32);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
     display: flex;
     justify-content: center;
     align-items: center;
     z-index: 100;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.3s ease;
+    transition: opacity 0.28s var(--ease-out);
 }
 
 .modal-overlay.active {
@@ -247,217 +504,502 @@ body {
 }
 
 .modal-box {
-    background: var(--bg-color);
-    padding: 24px;
-    border-radius: 16px;
-    width: 320px;
-    box-shadow: 0 20px 40px rgba(0,0,0,0.2);
-    transform: scale(0.95);
-    transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-    border: 1px solid var(--border-color);
+    background: var(--surface);
+    padding: 26px;
+    border-radius: var(--r-xl);
+    width: 340px;
+    box-shadow: var(--shadow-modal);
+    border: 0.5px solid var(--border);
+    opacity: 0;
+    transform: scale(0.94) translateY(10px);
+    transition: transform 0.4s var(--ease-spring), opacity 0.25s var(--ease-out);
 }
 
 .modal-overlay.active .modal-box {
-    transform: scale(1);
+    opacity: 1;
+    transform: scale(1) translateY(0);
 }
 
 .modal-box h3 {
-    margin-bottom: 8px;
-    font-size: 18px;
-    font-weight: 600;
-    color: #111;
-}
-
-@media (prefers-color-scheme: dark) {
-    .modal-box h3, .modal-box p { color: #fff; }
-    .modal-box input { color: #fff; border-color: #48484a; }
+    font-size: 19px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--text);
+    margin-bottom: 6px;
 }
 
 .modal-box p {
     font-size: 13px;
-    color: #666;
-    margin-bottom: 16px;
+    line-height: 1.45;
+    color: var(--text-secondary);
+    margin-bottom: 18px;
 }
 
-.modal-box input {
+/* Direktes Kind: die Felder in den Account-Zeilen bringen ihr eigenes Styling
+   mit und duerfen davon nicht ueberschrieben werden. */
+.modal-box > input {
     width: 100%;
     padding: 10px 12px;
-    border-radius: 8px;
-    border: 1px solid var(--border-color);
-    background: transparent;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--separator);
+    background: var(--fill);
+    color: var(--text);
+    font-family: inherit;
     font-size: 14px;
-    margin-bottom: 20px;
+    margin-bottom: 22px;
     outline: none;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
-.modal-box input:focus {
-    border-color: #007aff;
+
+.modal-box > input::placeholder {
+    color: var(--text-tertiary);
+}
+
+.modal-box > input:focus {
+    border-color: var(--blue);
+    background: var(--surface);
+    box-shadow: 0 0 0 3.5px var(--blue-soft);
 }
 
 .modal-actions {
     display: flex;
     justify-content: flex-end;
-    gap: 12px;
+    gap: 10px;
 }
 
-.btn-secondary, .btn-primary {
-    padding: 8px 16px;
-    border-radius: 8px;
+/* --- Buttons ------------------------------------------------------------- */
+
+.btn-secondary,
+.btn-primary {
+    padding: 9px 18px;
+    border-radius: var(--r-sm);
+    font-family: inherit;
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 550;
     cursor: pointer;
     border: none;
     outline: none;
-    transition: all 0.2s;
+    transition: background 0.18s ease, transform 0.28s var(--ease-spring), filter 0.18s ease;
+}
+
+.btn-secondary:active,
+.btn-primary:active {
+    transform: scale(0.96);
+    transition-duration: 0.08s;
 }
 
 .btn-secondary {
     background: transparent;
-    color: #007aff;
+    color: var(--blue);
 }
+
+.btn-secondary:hover {
+    background: var(--blue-soft);
+}
+
 .btn-primary {
-    background: #007aff;
+    background: var(--blue);
     color: white;
-}
-.btn-primary:hover { background: #0066d6; }
-.btn-secondary:hover { background: rgba(0, 122, 255, 0.1); }
-
-/* Settings Styles */
-.settings-btn {
-    -webkit-app-region: no-drag;
-}
-.settings-btn .icon {
-    background: transparent;
-    color: #8e8e93;
-    box-shadow: none;
-    text-shadow: none;
-    transition: all 0.2s ease;
-}
-.settings-btn:hover .icon {
-    background: var(--active-bg);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 122, 255, 0.22);
 }
 
-.modal-large {
-    width: 480px;
-    max-height: 80vh;
-    display: flex;
-    flex-direction: column;
+.btn-primary:hover {
+    background: var(--blue-hover);
 }
-.modal-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 24px;
-}
-.modal-header h3 {
-    margin-bottom: 0;
-}
+
 .icon-btn {
     background: transparent;
     border: none;
-    color: #888;
-    font-size: 18px;
+    color: var(--text-secondary);
+    font-size: 15px;
     cursor: pointer;
     border-radius: 50%;
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: background 0.2s;
+    transition: background 0.18s ease, color 0.18s ease, transform 0.28s var(--ease-spring);
 }
-.icon-btn:hover { background: var(--active-bg); }
 
-.settings-content {
-    overflow-y: auto;
-    padding-right: 8px;
+.icon-btn:hover {
+    background: var(--fill-hover);
+    color: var(--text);
 }
-.settings-content h4 {
-    font-size: 13px;
-    text-transform: uppercase;
-    color: #888;
-    margin-bottom: 12px;
-    letter-spacing: 0.5px;
+
+.icon-btn:active {
+    transform: scale(0.9);
+    transition-duration: 0.08s;
 }
-.account-setting-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px;
-    background: var(--active-bg);
-    border-radius: 12px;
-    margin-bottom: 12px;
-}
-.avatar-controls {
+
+/* ============================================================================
+   Einstellungen
+   ========================================================================= */
+
+.modal-large {
+    width: 580px;
+    max-height: 82vh;
     display: flex;
     flex-direction: column;
+    padding: 24px 10px 22px 24px;
+    /* rechts schmaler: die Scrollleiste sitzt im Innenabstand */
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    padding-right: 14px;
+    margin-bottom: 20px;
+}
+
+.modal-header h3 {
+    margin-bottom: 3px;
+}
+
+.modal-subtitle {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+}
+
+.modal-header-actions {
+    display: flex;
     align-items: center;
     gap: 6px;
     flex-shrink: 0;
 }
-.btn-fetch-google {
+
+.btn-compact {
+    padding: 8px 14px;
+    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    line-height: 1;
+}
+
+/* Font-Awesome-Glyphen sitzen in einer hoeheren Zeilenbox als der Flietext.
+   Ohne diese Angleichung stehen Symbol und Beschriftung sichtbar versetzt. */
+.btn-compact i,
+.btn-fetch-google i {
+    font-size: 0.85em;
+    line-height: 1;
+    display: block;
+}
+
+.settings-content {
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 14px;
+    /* Inhalt am Rand sanft ausblenden statt hart abschneiden */
+    mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+}
+
+.settings-content::-webkit-scrollbar {
+    width: 12px;
+}
+
+.settings-content::-webkit-scrollbar-track {
     background: transparent;
-    color: #007aff;
-    border: 1px solid #007aff;
-    font-size: 10px;
-    padding: 2px 6px;
-    border-radius: 4px;
+}
+
+.settings-content::-webkit-scrollbar-thumb {
+    background: var(--fill-strong);
+    border-radius: 6px;
+    border: 4px solid transparent;
+    background-clip: padding-box;
+}
+
+.settings-content::-webkit-scrollbar-thumb:hover {
+    background: var(--text-tertiary);
+    background-clip: padding-box;
+}
+
+/* --- Segmentierter Schalter (Darstellung) -------------------------------- */
+
+.segmented {
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    margin-bottom: 20px;
+    background: var(--fill);
+    border: 0.5px solid var(--separator);
+    border-radius: 10px;
+}
+
+.segment {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 550;
+    color: var(--text-secondary);
+    padding: 6px 16px;
+    border-radius: 8px;
     cursor: pointer;
-    transition: all 0.2s;
-    white-space: nowrap;
+    transition: background 0.2s var(--ease-out), color 0.2s ease, box-shadow 0.2s ease;
 }
-.btn-fetch-google:hover {
-    background: rgba(0, 122, 255, 0.1);
+
+.segment:hover:not(.active) {
+    color: var(--text);
 }
+
+.segment.active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+}
+
+.section-label {
+    font-size: 11px;
+    font-weight: 620;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-tertiary);
+    padding: 6px 4px 10px;
+}
+
+.account-settings-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.account-setting-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
+    background: var(--fill);
+    border: 0.5px solid transparent;
+    border-radius: var(--r-md);
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.3s var(--ease-out);
+}
+
+.account-setting-item:hover {
+    background: var(--fill-hover);
+    border-color: var(--separator);
+}
+
+/* Der Rahmen um Bild und Entfernen-Knopf: er darf nicht beschneiden, damit der
+   Knopf ueber die Ecke hinausragen kann. */
+.avatar-slot {
+    position: relative;
+    flex-shrink: 0;
+    display: flex;
+}
+
 .account-setting-item .avatar-upload {
     position: relative;
-    width: 48px;
-    height: 48px;
-    border-radius: 14px;
+    /* Feste Groesse, abgestimmt auf die Hoehe von .account-fields. Ein
+       align-self:stretch mit aspect-ratio waere elegant, richtet sich aber nach
+       der natuerlichen Groesse des Profilfotos statt nach der Zeile. */
+    width: 60px;
+    height: 60px;
+    border-radius: 18px;
     cursor: pointer;
     overflow: hidden;
-    flex-shrink: 0;
+    box-shadow: var(--shadow-icon);
 }
-.account-setting-item .avatar-upload img, .account-setting-item .avatar-upload .icon {
+
+.avatar-remove {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--chrome-solid);
+    color: var(--text-secondary);
+    font-size: 10px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transform: scale(0.7);
+    box-shadow: 0 0 0 0.5px var(--separator), 0 2px 6px rgba(0, 0, 0, 0.25);
+    transition: opacity 0.18s ease, transform 0.3s var(--ease-spring),
+        background 0.18s ease, color 0.18s ease;
+}
+
+.account-setting-item:hover .avatar-remove {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.avatar-remove:hover {
+    background: var(--red);
+    color: white;
+}
+
+.account-setting-item .avatar-upload img,
+.account-setting-item .avatar-upload .icon {
     width: 100%;
     height: 100%;
+    border-radius: 0;
     object-fit: cover;
+    box-shadow: none;
+    font-size: 18px;
 }
+
 .account-setting-item .avatar-upload .overlay {
     position: absolute;
-    top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(0,0,0,0.5);
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
     display: flex;
     justify-content: center;
     align-items: center;
     color: white;
+    font-size: 15px;
     opacity: 0;
-    transition: opacity 0.2s;
+    transition: opacity 0.22s var(--ease-out);
 }
+
 .account-setting-item .avatar-upload:hover .overlay {
     opacity: 1;
 }
-.account-setting-item input[type="text"] {
+
+/* Textspalte: min-height statt height. Eine feste Hoehe wuerde die Adresszeile
+   stauchen, weil Flex-Elemente von sich aus schrumpfen duerfen - zusammen mit
+   overflow:hidden schneidet das die Unterlaengen ab. */
+.account-fields {
     flex: 1;
-    margin-bottom: 0;
-    border: 1px solid transparent;
-    background: transparent;
-    font-weight: 500;
-}
-.account-setting-item input[type="text"]:focus {
-    border-color: var(--border-color);
-    background: var(--bg-color);
-}
-.btn-delete {
-    color: #FF3B30;
-}
-.btn-delete:hover {
-    background: rgba(255, 59, 48, 0.1);
+    min-width: 0;
+    min-height: 60px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
 }
 
-.profile-img {
+.account-email {
+    flex-shrink: 0;
+    font-size: 12.5px;
+    line-height: 1.5;
+    /* Zeilenhoehe explizit, damit g, p und y vollstaendig Platz haben */
+    color: var(--text-tertiary);
+    padding-left: 11px;
+    /* buendig mit dem Text im Feld (10px Innenabstand + 1px Rand) */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.account-name-edit {
     width: 100%;
-    height: 100%;
-    border-radius: 14px;
-    object-fit: cover;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    padding: 7px 10px;
+    /* Ruhezustand mit leiser Umrandung: das Feld ist sofort als aenderbar
+       erkennbar, ohne die Zeile unruhig zu machen. */
+    border: 1px solid var(--separator);
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 560;
+    letter-spacing: -0.01em;
+    outline: none;
+    transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.account-setting-item:hover .account-name-edit {
+    background: var(--surface);
+}
+
+.account-name-edit:focus {
+    background: var(--surface);
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3.5px var(--blue-soft);
+}
+
+
+.account-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.btn-fetch-google {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: transparent;
+    color: var(--text-secondary);
+    border: 1px solid var(--separator);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 550;
+    padding: 6px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.28s var(--ease-spring);
+}
+
+.btn-fetch-google:hover {
+    background: var(--blue-soft);
+    color: var(--blue);
+    border-color: transparent;
+}
+
+.btn-fetch-google:active {
+    transform: scale(0.95);
+    transition-duration: 0.08s;
+}
+
+.btn-delete:hover {
+    background: var(--red-soft);
+    color: var(--red);
+}
+
+/* ============================================================================
+   Bild zuschneiden
+   ========================================================================= */
+
+#cropper-modal {
+    z-index: 1000;
+}
+
+.modal-crop {
+    width: 400px;
+}
+
+.cropper-container {
+    width: 100%;
+    height: 280px;
+    background: rgba(0, 0, 0, 0.35);
+    border-radius: var(--r-md);
+    overflow: hidden;
+    margin-bottom: 20px;
+    box-shadow: inset 0 0 0 0.5px var(--border);
+}
+
+#cropper-image {
+    display: block;
+    max-width: 100%;
+}
+
+/* ============================================================================
+   Barrierefreiheit
+   ========================================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
 }

@@ -1,29 +1,46 @@
 <head>
     <meta charset="UTF-8">
+    <!-- Riegel gegen nachgeladenen Fremdcode: Skripte nur aus dem Programm
+         selbst. frame-src bleibt fuer Google offen, damit die eingebetteten
+         Gmail-Ansichten laden koennen. -->
+    <meta http-equiv="Content-Security-Policy" content="
+        default-src 'self';
+        script-src 'self';
+        style-src 'self' 'unsafe-inline';
+        font-src 'self';
+        img-src 'self' data: https://*.googleusercontent.com;
+        connect-src 'self';
+        frame-src https://mail.google.com https://accounts.google.com;
+        child-src https://mail.google.com https://accounts.google.com;
+        object-src 'none';
+        base-uri 'none';
+        form-action 'none'">
     <title>Gmail Workspace</title>
+    <!-- Bewusst lokal statt vom CDN: dieses Fenster laeuft mit nodeIntegration,
+         fremder Skriptcode haette hier vollen Systemzugriff. -->
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <link rel="stylesheet" href="vendor/fontawesome/all.min.css">
+    <link rel="stylesheet" href="vendor/cropper/cropper.min.css">
+    <script src="vendor/cropper/cropper.min.js"></script>
 </head>
 <body>
     <div class="app-container">
         <!-- Sidebar -->
         <div class="sidebar drag-region">
-            <div class="sidebar-top" style="-webkit-app-region: drag; width: 100%; display: flex; flex-direction: column; align-items: center;">
+            <div class="sidebar-top">
                 <div class="sidebar-header"></div>
-                
+
                 <div class="accounts-list" id="accounts-list">
                     <!-- Dynamically populated -->
                 </div>
-                
-                <div class="account-item add-account" id="btn-add-account" title="Add Account" style="margin-top: 16px;">
+
+                <div class="account-item add-account" id="btn-add-account" data-tooltip="Account hinzufügen">
                     <div class="icon"><i class="fa-solid fa-plus"></i></div>
                 </div>
             </div>
-            
-            <div class="sidebar-bottom" style="width: 100%; display: flex; justify-content: center;">
-                <div class="account-item settings-btn" id="btn-settings" title="Einstellungen">
+
+            <div class="sidebar-bottom">
+                <div class="account-item settings-btn" id="btn-settings" data-tooltip="Einstellungen">
                     <div class="icon"><i class="fa-solid fa-gear"></i></div>
                 </div>
             </div>
@@ -42,9 +59,9 @@
     <!-- Add Account Modal -->
     <div class="modal-overlay" id="add-account-modal">
         <div class="modal-box">
-            <h3>Account Hinzufügen</h3>
-            <p>Geben Sie einen Namen für diesen Account ein (z.B. Arbeit).</p>
-            <input type="text" id="account-name-input" placeholder="Name..." autocomplete="off">
+            <h3>Account hinzufügen</h3>
+            <p>Geben Sie einen Namen für diesen Account ein, zum Beispiel „Arbeit“. Die Anmeldung erfolgt danach direkt bei Google.</p>
+            <input type="text" id="account-name-input" placeholder="Name des Accounts" autocomplete="off">
             <div class="modal-actions">
                 <button id="btn-cancel-add" class="btn-secondary">Abbrechen</button>
                 <button id="btn-confirm-add" class="btn-primary">Hinzufügen</button>
@@ -56,13 +73,24 @@
     <div class="modal-overlay" id="settings-modal">
         <div class="modal-box modal-large">
             <div class="modal-header">
-                <h3>Einstellungen</h3>
-                <div style="display: flex; gap: 8px;">
-                    <button id="btn-settings-add-account" class="btn-primary" style="padding: 6px 12px; font-size: 13px;"><i class="fa-solid fa-plus"></i> Account</button>
-                    <button id="btn-close-settings" class="icon-btn"><i class="fa-solid fa-xmark"></i></button>
+                <div>
+                    <h3>Einstellungen</h3>
+                    <div class="modal-subtitle">Accounts umbenennen, Bilder setzen, entfernen</div>
+                </div>
+                <div class="modal-header-actions">
+                    <button id="btn-settings-add-account" class="btn-primary btn-compact"><i class="fa-solid fa-plus"></i> Account</button>
+                    <button id="btn-close-settings" class="icon-btn" aria-label="Schließen"><i class="fa-solid fa-xmark"></i></button>
                 </div>
             </div>
             <div class="settings-content">
+                <div class="section-label">Darstellung</div>
+                <div class="segmented" id="theme-switch">
+                    <button class="segment" data-theme="system">System</button>
+                    <button class="segment" data-theme="light">Hell</button>
+                    <button class="segment" data-theme="dark">Dunkel</button>
+                </div>
+
+                <div class="section-label">Accounts</div>
                 <div class="account-settings-list" id="account-settings-list">
                     <!-- Populated dynamically -->
                 </div>
@@ -71,12 +99,12 @@
     </div>
 
     <!-- Cropper Modal -->
-    <div class="modal-overlay" id="cropper-modal" style="z-index: 1000;">
-        <div class="modal-box" style="width: 400px;">
+    <div class="modal-overlay" id="cropper-modal">
+        <div class="modal-box modal-crop">
             <h3>Bild zuschneiden</h3>
-            <p>Passen Sie den Bildausschnitt an (Scrollen zum Zoomen).</p>
-            <div class="cropper-container" style="width: 100%; height: 280px; background: #333; border-radius: 8px; overflow: hidden; margin-bottom: 20px;">
-                <img id="cropper-image" src="" style="display: block; max-width: 100%;">
+            <p>Passen Sie den Bildausschnitt an. Scrollen zum Zoomen, Ziehen zum Verschieben.</p>
+            <div class="cropper-container">
+                <img id="cropper-image" src="" alt="">
             </div>
             <div class="modal-actions">
                 <button id="btn-cancel-crop" class="btn-secondary">Abbrechen</button>
