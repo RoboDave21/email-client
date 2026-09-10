@@ -331,6 +331,14 @@ body {
     background: linear-gradient(140deg, #7ad4ff 0%, #32ade6 55%, #0a84ff 100%);
 }
 
+.bg-gradient-7 {
+    background: linear-gradient(140deg, #ff9ec4 0%, #ff2d78 55%, #d1308f 100%);
+}
+
+.bg-gradient-8 {
+    background: linear-gradient(140deg, #a2a7b4 0%, #6e737f 55%, #464b55 100%);
+}
+
 /* --- Werkzeug-Kacheln (Hinzufuegen, Einstellungen) ----------------------- */
 
 .add-account,
@@ -866,7 +874,10 @@ body {
     box-shadow: var(--shadow-icon);
 }
 
-.avatar-remove {
+/* Der kleine Knopf in der Ecke der Kachel. Es gibt ihn in zwei Ausfuehrungen,
+   die einander ausschliessen: bei eigenem Foto zum Entfernen, sonst zum Waehlen
+   der Farbe - fuer die Farbe waere bei sichtbarem Foto ohnehin kein Platz. */
+.avatar-badge {
     position: absolute;
     top: -6px;
     right: -6px;
@@ -890,7 +901,8 @@ body {
         background 0.18s ease, color 0.18s ease;
 }
 
-.account-setting-item:hover .avatar-remove {
+.account-setting-item:hover .avatar-badge,
+.avatar-badge.open {
     opacity: 1;
     transform: scale(1);
 }
@@ -898,6 +910,96 @@ body {
 .avatar-remove:hover {
     background: var(--red);
     color: white;
+}
+
+.avatar-color:hover,
+.avatar-color.open {
+    background: var(--blue);
+    color: white;
+}
+
+/* --- Farbwahl ------------------------------------------------------------ */
+
+/* Haengt am <body> und wird per JavaScript an der Kachel ausgerichtet: in der
+   Einstellungsliste wuerde es am Rand beschnitten und ausgeblendet. */
+.color-popover {
+    position: fixed;
+    z-index: 500;
+    padding: 12px;
+    background: var(--chrome-solid);
+    border: 0.5px solid var(--separator);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-modal);
+    opacity: 0;
+    transform: scale(0.94) translateY(-5px);
+    transform-origin: top center;
+    transition: opacity 0.16s ease, transform 0.3s var(--ease-spring);
+}
+
+.color-popover.visible {
+    opacity: 1;
+    transform: none;
+}
+
+.color-popover-title {
+    font-size: 11px;
+    font-weight: 620;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-tertiary);
+    padding: 0 2px 9px;
+}
+
+.color-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 30px);
+    gap: 9px;
+}
+
+.color-swatch {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: none;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 11px;
+    cursor: pointer;
+    /* dieselbe geschliffene Innenkante wie die Kacheln in der Seitenleiste */
+    box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.35),
+        inset 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+    transition: transform 0.35s var(--ease-spring), box-shadow 0.2s ease;
+}
+
+.color-swatch:hover {
+    transform: scale(1.14);
+}
+
+.color-swatch:active {
+    transform: scale(1.02);
+}
+
+/* Der Ring ist bewusst neutral gehalten: ein blauer Ring verschwaende auf den
+   blauen Feldern selbst. */
+.color-swatch.selected {
+    box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.35),
+        0 0 0 2px var(--chrome-solid), 0 0 0 3px var(--text-secondary);
+}
+
+.color-swatch i {
+    opacity: 0;
+    transform: scale(0.4);
+    /* Haken auf hellen Farben lesbar halten */
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    transition: opacity 0.16s ease, transform 0.35s var(--ease-spring);
+}
+
+.color-swatch.selected i {
+    opacity: 1;
+    transform: none;
 }
 
 .account-setting-item .avatar-upload img,

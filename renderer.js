@@ -72,6 +72,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnCloseSettings = document.getElementById('btn-close-settings');
     const btnSettingsAddAccount = document.getElementById('btn-settings-add-account');
     const accountSettingsList = document.getElementById('account-settings-list');
+    const settingsContent = document.querySelector('.settings-content');
     
     // File Upload & Cropper
     const fileUpload = document.getElementById('file-upload');
@@ -155,12 +156,27 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Gradient classes for variety
-    const gradients = [
-        'bg-gradient-1', 'bg-gradient-2', 'bg-gradient-3',
-        'bg-gradient-4', 'bg-gradient-5', 'bg-gradient-6'
+    // Farben der Standard-Kachel. Die Klassennamen sind zugleich die Weissliste:
+    // nur was hier steht, darf ueber acc.color ins Markup gelangen.
+    const COLOR_OPTIONS = [
+        { klasse: 'bg-gradient-1', name: 'Rot' },
+        { klasse: 'bg-gradient-2', name: 'Blau' },
+        { klasse: 'bg-gradient-3', name: 'Grün' },
+        { klasse: 'bg-gradient-4', name: 'Violett' },
+        { klasse: 'bg-gradient-5', name: 'Orange' },
+        { klasse: 'bg-gradient-6', name: 'Türkis' },
+        { klasse: 'bg-gradient-7', name: 'Pink' },
+        { klasse: 'bg-gradient-8', name: 'Graphit' }
     ];
-    let gradientCounter = 0;
+    const gradients = COLOR_OPTIONS.map(option => option.klasse);
+
+    // Neue Accounts bekommen die erste noch freie Farbe. Ein blosser Zaehler
+    // beginnt nach jedem Programmstart wieder vorn und vergibt dann Farben
+    // doppelt, obwohl noch unbenutzte da waeren.
+    function nextFreeColor() {
+        const belegt = new Set(accounts.map(acc => acc.color));
+        return gradients.find(klasse => !belegt.has(klasse)) || gradients[accounts.length % gradients.length];
+    }
 
     function saveAccounts() {
         localStorage.setItem('gmail-accounts', JSON.stringify(accounts));
@@ -184,13 +200,16 @@ document.addEventListener('DOMContentLoaded', () => {
         return (name || '').trim().charAt(0).toUpperCase() || '?';
     }
 
+    // Nur die selbst vergebenen Verlaufsklassen zulassen, damit über acc.color
+    // keine fremden Klassen ins Markup gelangen.
+    function accountColor(acc) {
+        return gradients.includes(acc && acc.color) ? acc.color : gradients[0];
+    }
+
     function avatarMarkup(acc) {
-        // Nur die selbst vergebenen Verlaufsklassen zulassen, damit über
-        // acc.color keine fremden Klassen ins Markup gelangen.
-        const gradient = gradients.includes(acc.color) ? acc.color : gradients[0];
         return acc.image
             ? `<img src="${escapeHtml(acc.image)}" class="profile-img" alt="">`
-            : `<div class="icon ${gradient}">${escapeHtml(accountInitial(acc.name))}</div>`;
+            : `<div class="icon ${accountColor(acc)}">${escapeHtml(accountInitial(acc.name))}</div>`;
     }
 
     function renderAccounts() {
@@ -302,10 +321,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const name = inputName.value.trim();
         if (name) {
             const newId = 'acc_' + Date.now();
-            const color = gradients[gradientCounter % gradients.length];
-            gradientCounter++;
-
-            accounts.push({ id: newId, name, color });
+            accounts.push({ id: newId, name, color: nextFreeColor() });
             saveAccounts();
             activeAccountId = newId;
             renderAccounts();
@@ -350,11 +366,13 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     btnCloseSettings.addEventListener('click', () => {
+        closeColorPicker();
         settingsModal.classList.remove('active');
         renderAccounts();
     });
 
     function renderSettings() {
+        closeColorPicker(); // sonst haengt das Auswahlfeld an einer Kachel, die es nicht mehr gibt
         accountSettingsList.innerHTML = '';
         accounts.forEach(acc => {
             const row = document.createElement('div');
@@ -369,7 +387,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         ${avatarMarkup(acc)}
                         <div class="overlay"><i class="fa-solid fa-camera"></i></div>
                     </div>
-                    ${acc.image ? `<button class="avatar-remove" data-id="${acc.id}" title="Profilbild entfernen"><i class="fa-solid fa-xmark"></i></button>` : ''}
+                    ${acc.image
+                        ? `<button class="avatar-badge avatar-remove" data-id="${acc.id}" title="Profilbild entfernen"><i class="fa-solid fa-xmark"></i></button>`
+                        : `<button class="avatar-badge avatar-color" data-id="${acc.id}" title="Farbe der Kachel ändern"><i class="fa-solid fa-palette"></i></button>`}
                 </div>
                 <div class="account-fields">
                     <input type="text" value="${escapeHtml(acc.name)}" data-id="${acc.id}" class="account-name-edit" placeholder="Name">
@@ -405,6 +425,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 saveAccounts();
                 renderSettings();
                 renderAccounts();
+            });
+        });
+
+        // Farbe der Standard-Kachel wählen
+        document.querySelectorAll('.avatar-color').forEach(el => {
+            el.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openColorPicker(el);
             });
         });
 
@@ -516,6 +544,118 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
         });
+    }
+
+    // --- Farbwahl für die Standard-Kachel -----------------------------------
+    // Das Auswahlfeld hängt am <body> und steht fest im Fenster: die
+    // Einstellungsliste scrollt und blendet ihre Ränder weich aus - ein Feld
+    // innerhalb der Liste würde beschnitten und am Rand mitverblassen.
+    let colorPopover = null;
+
+    function openColorPicker(knopf) {
+        const warOffen = colorPopover && colorPopover.ankerKnopf === knopf;
+        closeColorPicker();
+        if (warOffen) return; // zweiter Klick auf denselben Knopf schließt wieder
+
+        const acc = accounts.find(a => a.id === knopf.getAttribute('data-id'));
+        if (!acc) return;
+
+        const feld = document.createElement('div');
+        feld.className = 'color-popover';
+        feld.ankerKnopf = knopf;
+        feld.innerHTML = `
+            <div class="color-popover-title">Farbe</div>
+            <div class="color-grid">
+                ${COLOR_OPTIONS.map(option => `
+                    <button class="color-swatch ${option.klasse}${option.klasse === accountColor(acc) ? ' selected' : ''}"
+                            data-color="${option.klasse}" title="${option.name}" aria-label="${option.name}"
+                    ><i class="fa-solid fa-check"></i></button>`).join('')}
+            </div>
+        `;
+
+        // Das Feld bleibt nach der Wahl offen: so lassen sich die Farben
+        // durchprobieren, ohne jedes Mal neu aufzuklappen.
+        feld.addEventListener('click', (e) => {
+            const swatch = e.target.closest('.color-swatch');
+            if (!swatch) return;
+            setAccountColor(acc, swatch.getAttribute('data-color'));
+            feld.querySelectorAll('.color-swatch').forEach(s => s.classList.toggle('selected', s === swatch));
+        });
+
+        document.body.appendChild(feld);
+        positionColorPicker(feld, knopf);
+        // Erst nach dem Platzieren einblenden, sonst wandert es sichtbar an
+        // seinen Platz.
+        requestAnimationFrame(() => feld.classList.add('visible'));
+
+        knopf.classList.add('open');
+        colorPopover = feld;
+
+        document.addEventListener('mousedown', onColorPickerOutside, true);
+        document.addEventListener('keydown', onColorPickerKey, true);
+        window.addEventListener('resize', closeColorPicker);
+        if (settingsContent) settingsContent.addEventListener('scroll', closeColorPicker);
+    }
+
+    function positionColorPicker(feld, knopf) {
+        // An der Kachel ausrichten, nicht am kleinen Knopf in ihrer Ecke.
+        const anker = (knopf.closest('.avatar-slot') || knopf).getBoundingClientRect();
+        const abstand = 12;
+
+        let links = anker.left + anker.width / 2 - feld.offsetWidth / 2;
+        links = Math.max(abstand, Math.min(links, window.innerWidth - feld.offsetWidth - abstand));
+
+        let oben = anker.bottom + 10;
+        if (oben + feld.offsetHeight > window.innerHeight - abstand) {
+            oben = anker.top - feld.offsetHeight - 10; // darunter kein Platz
+        }
+
+        feld.style.left = Math.round(links) + 'px';
+        feld.style.top = Math.round(oben) + 'px';
+    }
+
+    function setAccountColor(acc, klasse) {
+        if (!gradients.includes(klasse)) return;
+        acc.color = klasse;
+        saveAccounts();
+
+        // Gezielt umfärben statt neu aufzubauen: ein renderSettings() würde das
+        // Auswahlfeld samt seinem Anker unter den Fingern wegreißen.
+        const kacheln = [
+            accountSettingsList.querySelector(`.account-setting-item[data-id="${acc.id}"] .avatar-upload .icon`),
+            accountsList.querySelector(`.account-item[data-id="${acc.id}"] .icon`)
+        ];
+        kacheln.forEach(kachel => {
+            if (!kachel) return;
+            kachel.classList.remove(...gradients);
+            kachel.classList.add(klasse);
+        });
+    }
+
+    function onColorPickerOutside(e) {
+        if (!colorPopover) return;
+        if (colorPopover.contains(e.target)) return;
+        // Den Anker auslassen: dessen eigener Klick übernimmt das Umschalten.
+        if (colorPopover.ankerKnopf && colorPopover.ankerKnopf.contains(e.target)) return;
+        closeColorPicker();
+    }
+
+    function onColorPickerKey(e) {
+        if (e.key !== 'Escape') return;
+        e.stopPropagation(); // nur das Feld schließen, nicht die Einstellungen
+        closeColorPicker();
+    }
+
+    function closeColorPicker() {
+        if (!colorPopover) return;
+        if (colorPopover.ankerKnopf) colorPopover.ankerKnopf.classList.remove('open');
+        colorPopover.remove();
+        colorPopover = null;
+
+        document.removeEventListener('mousedown', onColorPickerOutside, true);
+        document.removeEventListener('keydown', onColorPickerKey, true);
+        window.removeEventListener('resize', closeColorPicker);
+        if (settingsContent) settingsContent.removeEventListener('scroll', closeColorPicker);
     }
 
     // Avatar Upload & Compression Logic (with Cropper.js)

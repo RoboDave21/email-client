@@ -107,10 +107,20 @@ mit Copy-Paste aber möglich — dort unterschiedliche Texte verwenden.
   Fensterknöpfe **und die eingebetteten Gmail-Ansichten** derselben Wahl. Die
   Fensterknöpfe müssen bei jedem Wechsel über `setTitleBarOverlay` nachgezogen
   werden, sonst werden sie unsichtbar.
-* Kontokacheln: sechs Farbverläufe, Anfangsbuchstabe des Namens, eigenes
+* Kontokacheln: acht Farbverläufe, Anfangsbuchstabe des Namens, eigenes
   Profilbild optional (Zuschneiden über Cropper.js, Speicherung als Base64).
   Der Buchstabe läuft beim Tippen live mit, ohne Neu-Rendern — sonst verlöre das
   Eingabefeld den Fokus.
+* **Farbe der Kachel wählen:** der kleine Knopf in der Ecke der Kachel öffnet ein
+  Feld mit den acht Farben; die gewählte trägt Haken und Ring. Neue Konten
+  bekommen die erste noch freie Farbe (`nextFreeColor`), ein bloßer Zähler
+  begänne nach jedem Programmstart wieder vorn und vergäbe Farben doppelt.
+  Zwei Eigenheiten der Umsetzung: das Auswahlfeld hängt am `<body>` und wird per
+  `getBoundingClientRect` platziert — innerhalb der Einstellungsliste würde es
+  von deren `overflow` und `mask-image` beschnitten und am Rand verblassen; und
+  die Farbe wird gezielt per `classList` getauscht statt über `renderSettings()`,
+  das dem offenen Feld seinen Anker entzöge. Der Ring um die gewählte Farbe ist
+  neutral (`--text-secondary`), ein blauer verschwände auf den blauen Feldern.
 * Benachrichtigungs-Bubble: eigener Ring in Leistenfarbe, Tabellenziffern,
   ab 100 `99+`. Die Abdunklung inaktiver Konten liegt bewusst auf der Kachel und
   nicht auf dem Container, damit die Zahl überall gleich gut lesbar bleibt.
