@@ -20,24 +20,24 @@ test('einzeiliges Snippet: Zitatverlauf wird abgeschnitten', () => {
     // Gmail-Snippets sind immer einzeilig, die Umbrueche der Mail fehlen.
     const snippet =
         '17 Das ist jetzt die neuerste Nachricht ' + LANGER_ABSATZ + ' ' +
-        'Am Mo., 10. Aug. 2026 um 13:33 Uhr schrieb David Grbic <david.grbic97@gmail.com>: ' +
+        'Am Mo., 10. Aug. 2026 um 13:33 Uhr schrieb Max Mustermann <max.mustermann@example.com>: ' +
         '16 Das ist jetzt die neuerste Nachricht ' + LANGER_ABSATZ;
 
-    const result = extractNewestMessage(snippet, 'Autor', 'David Grbic');
+    const result = extractNewestMessage(snippet, 'Autor', 'Max Mustermann');
 
     assert.ok(result.startsWith('17 Das ist jetzt die neuerste Nachricht'), result);
     assert.ok(!result.includes('16 Das ist'), result);
-    assert.ok(!result.includes('schrieb David Grbic'), result);
+    assert.ok(!result.includes('schrieb Max Mustermann'), result);
 });
 
 test('kurze Nachricht: nur der eigene Text bleibt uebrig', () => {
     const snippet =
         '13 Das ist jetzt die neuerste Nachricht ' +
-        'Am Mo., 10. Aug. 2026 um 13:24 Uhr schrieb David Grbic <david.grbic97@gmail.com>: ' +
+        'Am Mo., 10. Aug. 2026 um 13:24 Uhr schrieb Max Mustermann <max.mustermann@example.com>: ' +
         LANGER_ABSATZ;
 
     assert.strictEqual(
-        extractNewestMessage(snippet, 'Autor', 'David Grbic'),
+        extractNewestMessage(snippet, 'Autor', 'Max Mustermann'),
         '13 Das ist jetzt die neuerste Nachricht'
     );
 });
@@ -45,22 +45,22 @@ test('kurze Nachricht: nur der eigene Text bleibt uebrig', () => {
 test('zweite Zitat-Schreibweise "Name <mail> schrieb am ...:"', () => {
     const snippet =
         '11 Das ist jetzt die neuerste Nachricht ' +
-        'David Grbic <david.grbic97@gmail.com> schrieb am Mo., 10. Aug. 2026, 13:09: ' +
+        'Max Mustermann <max.mustermann@example.com> schrieb am Mo., 10. Aug. 2026, 13:09: ' +
         LANGER_ABSATZ;
 
     assert.strictEqual(
-        extractNewestMessage(snippet, 'Autor', 'David Grbic'),
+        extractNewestMessage(snippet, 'Autor', 'Max Mustermann'),
         '11 Das ist jetzt die neuerste Nachricht'
     );
 });
 
 test('englische Zitat-Schreibweise', () => {
     const snippet =
-        'Quick answer, thanks! On Mon, Aug 10, 2026 at 1:33 PM David Grbic <david.grbic97@gmail.com> wrote: ' +
+        'Quick answer, thanks! On Mon, Aug 10, 2026 at 1:33 PM Max Mustermann <max.mustermann@example.com> wrote: ' +
         LANGER_ABSATZ;
 
     assert.strictEqual(
-        extractNewestMessage(snippet, 'Autor', 'David Grbic'),
+        extractNewestMessage(snippet, 'Autor', 'Max Mustermann'),
         'Quick answer, thanks!'
     );
 });
@@ -71,53 +71,53 @@ test('mehrzeiliger Rohtext funktioniert weiterhin', () => {
     const body = [
         '17 Das ist jetzt die neuerste Nachricht',
         '',
-        'Am Mo., 10. Aug. 2026 um 13:33 Uhr schrieb David Grbic <david.grbic97@gmail.com>:',
+        'Am Mo., 10. Aug. 2026 um 13:33 Uhr schrieb Max Mustermann <max.mustermann@example.com>:',
         '> ' + LANGER_ABSATZ
     ].join('\r\n');
 
     assert.strictEqual(
-        extractNewestMessage(body, 'Autor', 'David Grbic'),
+        extractNewestMessage(body, 'Autor', 'Max Mustermann'),
         '17 Das ist jetzt die neuerste Nachricht'
     );
 });
 
 test('vorangestellter Betreff wird entfernt', () => {
     assert.strictEqual(
-        extractNewestMessage('Autor - 17 Das ist jetzt die neuerste Nachricht', 'Autor', 'David Grbic'),
+        extractNewestMessage('Autor - 17 Das ist jetzt die neuerste Nachricht', 'Autor', 'Max Mustermann'),
         '17 Das ist jetzt die neuerste Nachricht'
     );
 });
 
 test('fuehrender Gedankenstrich des Listen-Snippets faellt weg', () => {
     assert.strictEqual(
-        extractNewestMessage(' - 17 Das ist jetzt die neuerste Nachricht', 'Autor', 'David Grbic'),
+        extractNewestMessage(' - 17 Das ist jetzt die neuerste Nachricht', 'Autor', 'Max Mustermann'),
         '17 Das ist jetzt die neuerste Nachricht'
     );
 });
 
 test('HTML-Entities werden dekodiert', () => {
     assert.strictEqual(
-        extractNewestMessage('Peter &amp; Paul haben&#39;s geschafft', 'Autor', 'David Grbic'),
+        extractNewestMessage('Peter &amp; Paul haben&#39;s geschafft', 'Autor', 'Max Mustermann'),
         "Peter & Paul haben's geschafft"
     );
 });
 
 test('Fliesstext mit "am" wird nicht abgeschnitten', () => {
     const body = 'Ich habe dir am Montag geschrieben, meld dich bitte bei mir.';
-    assert.strictEqual(extractNewestMessage(body, 'Autor', 'David Grbic'), body);
+    assert.strictEqual(extractNewestMessage(body, 'Autor', 'Max Mustermann'), body);
 });
 
 test('nachgestellter Absendername wird entfernt', () => {
     assert.strictEqual(
-        extractNewestMessage('17 Das ist die neueste Nachricht David Grbic', 'Autor', 'David Grbic'),
+        extractNewestMessage('17 Das ist die neueste Nachricht Max Mustermann', 'Autor', 'Max Mustermann'),
         '17 Das ist die neueste Nachricht'
     );
 });
 
 test('leere Eingaben liefern einen leeren String', () => {
-    assert.strictEqual(extractNewestMessage('', 'Autor', 'David Grbic'), '');
-    assert.strictEqual(extractNewestMessage(undefined, 'Autor', 'David Grbic'), '');
-    assert.strictEqual(extractNewestMessage(null, 'Autor', 'David Grbic'), '');
+    assert.strictEqual(extractNewestMessage('', 'Autor', 'Max Mustermann'), '');
+    assert.strictEqual(extractNewestMessage(undefined, 'Autor', 'Max Mustermann'), '');
+    assert.strictEqual(extractNewestMessage(null, 'Autor', 'Max Mustermann'), '');
 });
 
 // --- Toast-Kuerzung ---------------------------------------------------------
@@ -142,7 +142,7 @@ const SNIPPET_4 = ' - 4 - Ich werde jetzt mal eine längere Nachricht schreiben'
 
 test('erste Benachrichtigung eines Threads gilt als frisch', () => {
     const history = new Map();
-    const result = trackThread(history, 'david.grbic97@gmail.com', 'Test - 13', SNIPPET_1);
+    const result = trackThread(history, 'max.mustermann@example.com', 'Test - 13', SNIPPET_1);
 
     assert.strictEqual(result.isFollowUp, false);
     assert.strictEqual(result.newMessages, 1);
@@ -150,7 +150,7 @@ test('erste Benachrichtigung eines Threads gilt als frisch', () => {
 
 test('unveraendertes Snippet wird als Folge-Nachricht erkannt und gezaehlt', () => {
     const history = new Map();
-    const args = ['david.grbic97@gmail.com', 'Test - 13', SNIPPET_1];
+    const args = ['max.mustermann@example.com', 'Test - 13', SNIPPET_1];
 
     assert.strictEqual(trackThread(history, ...args).newMessages, 1);
 
@@ -166,7 +166,7 @@ test('unveraendertes Snippet wird als Folge-Nachricht erkannt und gezaehlt', () 
 
 test('nach dem Lesen aendert sich das Snippet und der Text kommt zurueck', () => {
     const history = new Map();
-    const thread = ['david.grbic97@gmail.com', 'Test - 13'];
+    const thread = ['max.mustermann@example.com', 'Test - 13'];
 
     trackThread(history, ...thread, SNIPPET_1);
     trackThread(history, ...thread, SNIPPET_1);

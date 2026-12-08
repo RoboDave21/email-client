@@ -1,5 +1,13 @@
 # Gmail Workspace
 
+**English:** a lightweight multi-account Gmail desktop client for Windows, built with Electron.
+Each account runs in its own isolated session, with a slim sidebar to switch between them,
+proper desktop notifications that show the newest message instead of the whole thread,
+drag & drop ordering, zoom shortcuts, light / dark theme and silent auto-updates.
+Not affiliated with or endorsed by Google. The documentation below is in German.
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Ein Multi-Account-Gmail-Client auf Electron-Basis. Jedes Konto läuft in einem
 eigenen `<webview>` mit eigener Session-Partition, dazu eine schlanke
 Seitenleiste im Apple-nahen Glasdesign. Ersetzt WebCatalog, ohne dessen
@@ -280,3 +288,17 @@ Versionsstände: Electron 43.3.0, electron-builder 26.15.3, electron-updater 6.8
 Die getestete Logik liegt bewusst in eigenen Dateien
 (`notification-text.js`, `link-policy.js`), die `electron` erst bei Bedarf
 nachladen — dadurch laufen die Tests mit reinem Node.
+
+---
+
+## Mitmachen
+
+Fehlermeldungen, Ideen und Pull Requests sind willkommen (gern auch auf Englisch).
+
+## Lizenz
+
+Der eigene Code steht unter der [MIT-Lizenz](LICENSE).
+Mitgelieferte Bibliotheken behalten ihre eigenen Lizenzen:
+[Font Awesome Free 6.4.0](https://fontawesome.com/license/free) (Icons CC BY 4.0, Schriften SIL OFL 1.1, Code MIT)
+und [Cropper.js 1.5.13](https://github.com/fengyuanchen/cropperjs) (MIT).
+Gmail und das Gmail-Logo sind Marken von Google LLC; sie fallen nicht unter die MIT-Lizenz.

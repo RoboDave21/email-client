@@ -10,7 +10,7 @@
     "release": "electron-builder --win --publish always"
   },
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "build": {
     "appId": "de.davidgrbic.gmailworkspace",
     "productName": "Gmail Workspace",
