@@ -189,7 +189,8 @@ allen Rechnern.
 **Umzug des Release-Repos:** Das getrennte Repo war nötig, solange der Quellcode privat war.
 Inzwischen ist er öffentlich. Ab 1.1.0 sucht die App im Code-Repo: So kann GitHub mit
 seinem eingebauten Schlüssel veröffentlichen, und es braucht keinen zusätzlichen Zugang.
-Der Übergang steht in der README.
+Das alte Repo wird nicht mehr gebraucht. Fassungen bis 1.0.3 suchen nur dort und müssen
+einmal von Hand aktualisiert werden.
 
 ### Signierung
 
