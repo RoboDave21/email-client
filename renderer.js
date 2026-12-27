@@ -1,61 +1,30 @@
 const path = require('path');
+const { pathToFileURL } = require('url');
 const { ipcRenderer } = require('electron');
 
 document.addEventListener('DOMContentLoaded', () => {
-    ipcRenderer.on('switch-to-webview', (e, webContentsId) => {
-        const webviews = document.querySelectorAll('webview');
-        let found = false;
-        
-        for (let wv of webviews) {
-            try {
-                if (wv.getWebContentsId && wv.getWebContentsId() === webContentsId) {
-                    const accId = wv.id.replace('webview-', '');
-                    activeAccountId = accId;
-                    updateActiveState();
-                    found = true;
-                    break;
-                }
-            } catch(err) {
-                // webview might not be ready yet, skip
-            }
+    // --- Befehle aus dem Main-Prozess (Tastenkürzel, Benachrichtigungen) ---
+    ipcRenderer.on('switch-account', (e, { id, index, step }) => {
+        let target = id;
+        if (index !== undefined) target = accounts[index] && accounts[index].id;
+        if (step !== undefined && accounts.length) {
+            const current = accounts.findIndex(acc => acc.id === activeAccountId);
+            target = accounts[(current + step + accounts.length) % accounts.length].id;
         }
-        
-        // Retry once after a short delay if webview wasn't found (may not be ready)
-        if (!found) {
-            setTimeout(() => {
-                const webviews2 = document.querySelectorAll('webview');
-                for (let wv of webviews2) {
-                    try {
-                        if (wv.getWebContentsId && wv.getWebContentsId() === webContentsId) {
-                            const accId = wv.id.replace('webview-', '');
-                            activeAccountId = accId;
-                            updateActiveState();
-                            break;
-                        }
-                    } catch(err) {}
-                }
-            }, 300);
-        }
+        if (accounts.some(acc => acc.id === target)) activateAccount(target);
+    });
+
+    ipcRenderer.on('open-settings', () => openSettings());
+
+    ipcRenderer.on('reload-active', () => {
+        const wv = activeWebview();
+        if (wv) wv.reload();
     });
 
     // Zoom the active Gmail webview without zooming the UI
-    ipcRenderer.on('zoom-active-webview', (e, direction) => {
-        if (!activeAccountId) return;
-        const wv = document.getElementById(`webview-${activeAccountId}`);
-        if (wv && wv.setZoomLevel) {
-            const applyZoom = (currentZoom) => {
-                if (direction === 'in') wv.setZoomLevel(currentZoom + 0.5);
-                else if (direction === 'out') wv.setZoomLevel(currentZoom - 0.5);
-                else if (direction === 'reset') wv.setZoomLevel(0);
-            };
-            
-            const levelOrPromise = wv.getZoomLevel();
-            if (levelOrPromise && typeof levelOrPromise.then === 'function') {
-                levelOrPromise.then(applyZoom).catch(err => console.log('Zoom error:', err));
-            } else {
-                applyZoom(levelOrPromise || 0);
-            }
-        }
+    ipcRenderer.on('zoom-active', (e, direction) => {
+        const wv = activeWebview();
+        if (wv) wv.setZoomLevel(direction === 0 ? 0 : wv.getZoomLevel() + direction * 0.5);
     });
 
     const accountsList = document.getElementById('accounts-list');
@@ -68,12 +37,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Settings Modal UI
     const btnSettings = document.getElementById('btn-settings');
-    const settingsModal = document.getElementById('settings-modal');
+    const settingsPage = document.getElementById('settings-page');
+    const settingsMain = document.getElementById('settings-main');
+    const settingsNav = document.getElementById('settings-nav');
     const btnCloseSettings = document.getElementById('btn-close-settings');
     const btnSettingsAddAccount = document.getElementById('btn-settings-add-account');
     const accountSettingsList = document.getElementById('account-settings-list');
-    const settingsContent = document.querySelector('.settings-content');
-    
+
     // File Upload & Cropper
     const fileUpload = document.getElementById('file-upload');
     const cropperModal = document.getElementById('cropper-modal');
@@ -180,6 +150,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function saveAccounts() {
         localStorage.setItem('gmail-accounts', JSON.stringify(accounts));
+        ipcRenderer.send('accounts-changed', accounts.map(({ id, name }) => ({ id, name })));
     }
 
     // Kontonamen, Adressen und Bild-URLs landen per innerHTML im Dokument.
@@ -212,93 +183,208 @@ document.addEventListener('DOMContentLoaded', () => {
             : `<div class="icon ${accountColor(acc)}">${escapeHtml(accountInitial(acc.name))}</div>`;
     }
 
-    function renderAccounts() {
+    // Zeichnet nur die Seitenleiste. Die Gmail-Ansichten bleiben unberührt:
+    // frueher wurden sie dabei verworfen, und jedes Schließen der Einstellungen
+    // lud alle Konten neu.
+    function renderSidebar() {
         accountsList.innerHTML = '';
-        webviewContainer.innerHTML = '';
-
-        if (accounts.length > 0 && !activeAccountId) {
-            activeAccountId = accounts[0].id;
-        }
-
         accounts.forEach(acc => {
-            // Create Sidebar Item
             const item = document.createElement('div');
-            item.className = `account-item ${acc.id === activeAccountId ? 'active' : ''}`;
+            item.className = 'account-item';
             item.setAttribute('data-id', acc.id);
             // data-tooltip statt title: die App zeigt einen eigenen, gestalteten
             // Tooltip, der native wuerde sonst zusaetzlich aufklappen.
             item.setAttribute('data-tooltip', acc.name);
             item.setAttribute('draggable', 'true');
-            
-            item.innerHTML = `
-                ${avatarMarkup(acc)}
-                <div class="badge" id="badge-${acc.id}" style="display: none;">0</div>
-            `;
-            
-            item.addEventListener('click', () => {
-                activeAccountId = acc.id;
-                updateActiveState();
-            });
-            
+            item.innerHTML = `${avatarMarkup(acc)}<div class="badge" style="display: none;"></div>`;
+            item.addEventListener('click', () => activateAccount(acc.id));
             attachDragAndDropHandlers(item, acc.id);
-
             accountsList.appendChild(item);
-
-            // Create Webview
-            const webview = document.createElement('webview');
-            webview.id = `webview-${acc.id}`;
-            webview.className = `gmail-view ${acc.id === activeAccountId ? 'active' : ''}`;
-            webview.src = "https://mail.google.com";
-            webview.setAttribute('partition', `persist:${acc.id}`);
-            webview.setAttribute('allowpopups', '');
-            webview.setAttribute('webpreferences', 'contextIsolation=no');
-            webview.setAttribute('preload', `file://${path.join(__dirname, 'preload.js').replace(/\\/g, '/')}`);
-            
-            // Listen for title changes to update badge
-            webview.addEventListener('page-title-updated', (e) => {
-                const badge = document.getElementById(`badge-${acc.id}`);
-                if (!badge) return;
-
-                const match = e.title.match(/\((\d+)\)/);
-                if (!match) {
-                    badge.style.display = 'none';
-                    badge.dataset.count = '';
-                    return;
-                }
-
-                const count = parseInt(match[1], 10);
-                const label = count > 99 ? '99+' : String(count);
-                const wasVisible = badge.style.display === 'flex';
-                const changed = badge.dataset.count !== label;
-
-                badge.innerText = label;
-                badge.style.display = 'flex';
-                badge.dataset.count = label;
-
-                // War die Bubble schon sichtbar, spielt die Einblend-Animation
-                // nicht erneut - dann kurz "bump" auslösen, damit eine neue Mail
-                // auch am aktiven Konto auffällt.
-                if (wasVisible && changed) {
-                    badge.classList.remove('bump');
-                    void badge.offsetWidth; // Reflow erzwingen, sonst startet die Animation nicht neu
-                    badge.classList.add('bump');
-                }
-            });
-
-            webviewContainer.appendChild(webview);
         });
+        updateBadges();
+        updateActiveState();
+    }
+
+    function webviewFor(id) {
+        return document.getElementById(`webview-${id}`);
+    }
+
+    function activeWebview() {
+        return activeAccountId ? webviewFor(activeAccountId) : null;
+    }
+
+    const RETRY_MS = [5000, 10000, 30000, 60000];
+
+    // Legt fehlende Ansichten an und entfernt die gelöschter Konten.
+    function syncWebviews() {
+        webviewContainer.querySelectorAll('.gmail-view').forEach(wv => {
+            if (!accounts.some(acc => wv.id === `webview-${acc.id}`)) removeWebview(wv);
+        });
+        accounts.forEach(acc => {
+            if (!webviewFor(acc.id)) createWebview(acc);
+        });
+        updateActiveState();
+    }
+
+    function removeWebview(wv) {
+        clearTimeout(wv.retryTimer);
+        wv.offlineNote.remove();
+        wv.remove();
+    }
+
+    function createWebview(acc) {
+        const webview = document.createElement('webview');
+        webview.id = `webview-${acc.id}`;
+        webview.className = 'gmail-view';
+        webview.src = 'https://mail.google.com';
+        webview.setAttribute('partition', `persist:${acc.id}`);
+        webview.setAttribute('allowpopups', '');
+        webview.setAttribute('webpreferences', 'contextIsolation=no');
+        webview.setAttribute('preload', pathToFileURL(path.join(__dirname, 'preload.js')).href);
+
+        // Startet die App mit Windows, ist das Netz oft noch nicht da. Ohne
+        // neuen Versuch bliebe die Ansicht leer.
+        const note = document.createElement('div');
+        note.className = 'offline-note';
+        note.innerHTML = '<b>Keine Verbindung zu Gmail</b><span>Die App versucht es automatisch weiter.</span>' +
+            '<button class="btn-primary btn-compact">Jetzt versuchen</button>';
+        webview.offlineNote = note;
+
+        let attempt = 0;
+        let failedUrl = null;
+        webview.retry = () => {
+            clearTimeout(webview.retryTimer);
+            if (failedUrl) webview.loadURL(failedUrl).catch(() => {}); // meldet did-fail-load
+        };
+        note.querySelector('button').addEventListener('click', webview.retry);
+        webview.addEventListener('did-fail-load', e => {
+            if (!e.isMainFrame || e.errorCode === -3) return; // -3 = abgebrochen, z. B. durch Weiterleitung
+            console.warn(`[webview] Laden fehlgeschlagen: ${e.errorCode} ${e.errorDescription}`);
+            failedUrl = e.validatedURL || 'https://mail.google.com';
+            note.classList.toggle('active', acc.id === activeAccountId);
+            clearTimeout(webview.retryTimer);
+            webview.retryTimer = setTimeout(webview.retry, RETRY_MS[Math.min(attempt++, RETRY_MS.length - 1)]);
+            webview.offline = true;
+        });
+        webview.addEventListener('did-navigate', () => {
+            clearTimeout(webview.retryTimer);
+            attempt = 0;
+            failedUrl = null;
+            webview.offline = false;
+            note.classList.remove('active');
+        });
+
+        webviewContainer.append(webview, note);
+    }
+
+    window.addEventListener('online', () => {
+        document.querySelectorAll('.gmail-view').forEach(wv => { if (wv.offline) wv.retry(); });
+    });
+
+    // --- Zähler ---------------------------------------------------------------
+    let unreadCounts = {};
+
+    function updateBadges() {
+        accountsList.querySelectorAll('.account-item').forEach(item => {
+            const badge = item.querySelector('.badge');
+            const count = unreadCounts[item.getAttribute('data-id')] || 0;
+            const label = count > 99 ? '99+' : String(count);
+            const wasVisible = badge.style.display === 'flex';
+            const changed = badge.innerText !== label;
+
+            badge.innerText = label;
+            badge.style.display = count > 0 ? 'flex' : 'none';
+
+            // War die Bubble schon sichtbar, spielt die Einblend-Animation
+            // nicht erneut - dann kurz "bump" auslösen, damit eine neue Mail
+            // auch am aktiven Konto auffällt.
+            if (count > 0 && wasVisible && changed) {
+                badge.classList.remove('bump');
+                void badge.offsetWidth; // Reflow erzwingen, sonst startet die Animation nicht neu
+                badge.classList.add('bump');
+            }
+        });
+    }
+
+    // Symbol für die Taskleiste: Windows zeigt es mit 16 Pixeln, gezeichnet wird
+    // doppelt so groß, damit es auf hochauflösenden Bildschirmen scharf bleibt.
+    let overlayText = '';
+
+    function sendOverlay() {
+        if (!overlayText) return ipcRenderer.send('overlay-image', '');
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 32;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#e0281c';
+        ctx.beginPath();
+        ctx.arc(16, 16, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `700 ${overlayText.length > 1 ? 19 : 24}px "Segoe UI", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        // An der tatsächlichen Glyphenhöhe ausrichten, "middle" sitzt zu tief.
+        const box = ctx.measureText(overlayText);
+        ctx.fillText(overlayText, 16, 16 + (box.actualBoundingBoxAscent - box.actualBoundingBoxDescent) / 2);
+        ipcRenderer.send('overlay-image', canvas.toDataURL('image/png'));
+    }
+
+    ipcRenderer.on('unread', (e, { counts, overlay }) => {
+        unreadCounts = counts;
+        overlayText = overlay;
+        updateBadges();
+        sendOverlay();
+    });
+    ipcRenderer.on('redraw-overlay', sendOverlay);
+
+    function activateAccount(id) {
+        activeAccountId = id;
+        closeSettings();
+        updateActiveState();
+        const wv = webviewFor(id);
+        if (wv) wv.focus();
     }
 
     function updateActiveState() {
-        document.querySelectorAll('.account-item').forEach(el => {
-            if(el.id !== 'btn-add-account' && el.id !== 'btn-settings') {
-                el.classList.toggle('active', el.getAttribute('data-id') === activeAccountId);
-            }
+        if (!accounts.some(acc => acc.id === activeAccountId)) {
+            activeAccountId = accounts.length ? accounts[0].id : null;
+        }
+        const inSettings = !settingsPage.hidden;
+        accountsList.querySelectorAll('.account-item').forEach(el => {
+            el.classList.toggle('active', !inSettings && el.getAttribute('data-id') === activeAccountId);
         });
-        document.querySelectorAll('.gmail-view').forEach(wv => {
-            wv.classList.toggle('active', wv.id === `webview-${activeAccountId}`);
+        btnSettings.classList.toggle('active', inSettings);
+        webviewContainer.querySelectorAll('.gmail-view').forEach(wv => {
+            const active = wv.id === `webview-${activeAccountId}`;
+            wv.classList.toggle('active', active);
+            wv.offlineNote.classList.toggle('active', active && Boolean(wv.offline));
         });
     }
+
+    // --- Rückfragen und Hinweise im Stil der App ----------------------------------
+    const dialogModal = document.getElementById('dialog-modal');
+    const dialogOk = document.getElementById('dialog-ok');
+    const dialogCancel = document.getElementById('dialog-cancel');
+    let dialogDone = null;
+
+    function showDialog({ title, text, ok = 'OK', cancel = true, danger = false }) {
+        document.getElementById('dialog-title').textContent = title;
+        document.getElementById('dialog-text').textContent = text;
+        dialogOk.textContent = ok;
+        dialogOk.classList.toggle('danger', danger);
+        dialogCancel.hidden = !cancel;
+        dialogModal.classList.add('active');
+        (cancel ? dialogCancel : dialogOk).focus(); // Enter soll nichts löschen
+        return new Promise(resolve => { dialogDone = resolve; });
+    }
+
+    function finishDialog(result) {
+        dialogModal.classList.remove('active');
+        if (dialogDone) dialogDone(result);
+        dialogDone = null;
+    }
+    dialogOk.addEventListener('click', () => finishDialog(true));
+    dialogCancel.addEventListener('click', () => finishDialog(false));
 
     // Modal Logic (Add Account)
     const openAddModal = () => {
@@ -309,7 +395,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     btnAdd.addEventListener('click', openAddModal);
     btnSettingsAddAccount.addEventListener('click', () => {
-        settingsModal.classList.remove('active');
         openAddModal();
     });
 
@@ -323,11 +408,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const newId = 'acc_' + Date.now();
             accounts.push({ id: newId, name, color: nextFreeColor() });
             saveAccounts();
-            activeAccountId = newId;
-            renderAccounts();
-            if(settingsModal.classList.contains('active')) {
-                renderSettings(); // update settings list if open
-            }
+            renderSidebar();
+            syncWebviews();
+            activateAccount(newId); // direkt zur Anmeldung
         }
         modal.classList.remove('active');
     });
@@ -359,16 +442,129 @@ document.addEventListener('DOMContentLoaded', () => {
 
     applyTheme(localStorage.getItem('gmail-theme') || 'system');
 
-    // --- SETTINGS LOGIC ---
-    btnSettings.addEventListener('click', () => {
+    // --- EINSTELLUNGEN ---
+    const SECTIONS = Array.from(settingsNav.querySelectorAll('button')).map(b => b.dataset.section);
+
+    function showSection(name) {
+        const section = SECTIONS.includes(name) ? name : SECTIONS[0];
+        closeColorPicker();
+        settingsNav.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.section === section));
+        settingsMain.querySelectorAll('section').forEach(s => { s.hidden = s.dataset.section !== section; });
+        settingsMain.scrollTop = 0;
+    }
+
+    async function openSettings(section) {
         renderSettings();
-        settingsModal.classList.add('active');
+        settingsPage.hidden = false;
+        showSection(section || 'allgemein');
+        updateActiveState();
+        settingsNav.querySelector('.active').focus({ focusVisible: false });
+        applySettings(await ipcRenderer.invoke('get-settings'));
+        updateOrphans();
+    }
+
+    function closeSettings() {
+        if (settingsPage.hidden) return;
+        closeColorPicker();
+        settingsPage.hidden = true;
+        updateActiveState();
+    }
+
+    settingsNav.addEventListener('click', e => {
+        const button = e.target.closest('button');
+        if (button) showSection(button.dataset.section);
+    });
+    btnSettings.addEventListener('click', () => (settingsPage.hidden ? openSettings() : closeSettings()));
+    btnCloseSettings.addEventListener('click', closeSettings);
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Escape') return;
+        if (dialogModal.classList.contains('active')) finishDialog(false);
+        else if (!document.querySelector('.modal-overlay.active')) closeSettings();
     });
 
-    btnCloseSettings.addEventListener('click', () => {
-        closeColorPicker();
-        settingsModal.classList.remove('active');
-        renderAccounts();
+    // Schalter
+    function setSwitch(key, value) {
+        const input = settingsMain.querySelector(`[data-setting="${key}"]`);
+        input.checked = value === true;
+        input.disabled = value === null; // im Entwicklungsmodus nicht verfügbar
+        input.closest('.setting-row').classList.toggle('disabled', value === null);
+        settingsMain.querySelectorAll(`[data-needs="${key}"]`).forEach(row => row.classList.toggle('disabled', !value));
+    }
+
+    function applySettings(settings) {
+        for (const input of settingsMain.querySelectorAll('[data-setting]')) {
+            setSwitch(input.dataset.setting, settings[input.dataset.setting]);
+        }
+        document.getElementById('app-version').textContent = `Version ${settings.versions.app}`;
+        document.getElementById('electron-version').textContent = settings.versions.electron;
+        document.getElementById('chromium-version').textContent = settings.versions.chromium;
+        showUpdateState(settings.update);
+    }
+
+    settingsMain.addEventListener('change', async e => {
+        const key = e.target.dataset.setting;
+        if (!key) return;
+        try {
+            setSwitch(key, await ipcRenderer.invoke('set-setting', key, e.target.checked));
+        } catch (error) {
+            setSwitch(key, !e.target.checked);
+            showDialog({ title: 'Nicht gespeichert', text: error.message, cancel: false });
+        }
+    });
+
+    // Updates
+    const btnUpdate = document.getElementById('btn-update');
+    const btnUpdateAction = document.getElementById('btn-update-action');
+    const updateProgress = document.getElementById('update-progress');
+
+    function showUpdateState({ status, version, percent, checkedAt }) {
+        const ready = status === 'ready';
+        const checked = checkedAt
+            ? 'Zuletzt geprüft: ' + new Date(checkedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
+            : 'Die App prüft alle sechs Stunden von selbst.';
+        const [title, detail] = {
+            idle: ['Automatische Updates sind aktiv', checked],
+            checking: ['Suche nach Updates …', ''],
+            current: ['Die App ist aktuell', checked],
+            downloading: [`Version ${version} wird geladen`, `${percent} %`],
+            ready: [`Version ${version} ist bereit`, 'Die App startet kurz neu. Sonst wird beim nächsten Beenden installiert.'],
+            error: ['Die Prüfung hat nicht geklappt', 'Bitte Internetverbindung prüfen. ' + checked],
+            off: ['Updates sind hier nicht verfügbar', 'Nur die installierte App aktualisiert sich.']
+        }[status];
+
+        document.getElementById('update-title').textContent = title;
+        document.getElementById('update-detail').textContent = detail;
+        document.getElementById('update-dot').hidden = !ready;
+        updateProgress.hidden = status !== 'downloading';
+        updateProgress.firstElementChild.style.width = `${percent}%`;
+        btnUpdateAction.textContent = ready ? 'Installieren und neu starten' : 'Nach Updates suchen';
+        btnUpdateAction.disabled = ['checking', 'downloading', 'off'].includes(status);
+        btnUpdate.hidden = !ready;
+        btnUpdate.setAttribute('data-tooltip', `Version ${version} installieren und neu starten`);
+        btnUpdate.setAttribute('aria-label', btnUpdate.getAttribute('data-tooltip'));
+        btnUpdateAction.dataset.action = ready ? 'update-install' : 'update-check';
+    }
+    ipcRenderer.on('update-state', (e, state) => showUpdateState(state));
+    btnUpdateAction.addEventListener('click', () => ipcRenderer.send(btnUpdateAction.dataset.action));
+    btnUpdate.addEventListener('click', () => ipcRenderer.send('update-install'));
+
+    // Reste früher entfernter Konten
+    async function updateOrphans() {
+        const count = await ipcRenderer.invoke('count-orphans');
+        document.getElementById('orphans-card').hidden = count === 0;
+        document.getElementById('orphans-text').textContent =
+            `${count === 1 ? 'Ein früher entferntes Konto hat' : count + ' früher entfernte Konten haben'} noch Anmeldedaten auf diesem PC.`;
+    }
+    document.getElementById('btn-delete-orphans').addEventListener('click', async () => {
+        const yes = await showDialog({
+            title: 'Reste löschen?',
+            text: 'Die gespeicherten Anmeldedaten früher entfernter Konten werden endgültig von diesem PC gelöscht. Ihre Mails bei Google bleiben erhalten.',
+            ok: 'Löschen',
+            danger: true
+        });
+        if (!yes) return;
+        await ipcRenderer.invoke('delete-orphans');
+        updateOrphans();
     });
 
     function renderSettings() {
@@ -381,7 +577,7 @@ document.addEventListener('DOMContentLoaded', () => {
             row.setAttribute('draggable', 'true');
             
             row.innerHTML = `
-                <div class="drag-handle" title="Account verschieben"><i class="fa-solid fa-grip-vertical"></i></div>
+                <div class="drag-handle" title="Konto verschieben"><i class="fa-solid fa-grip-vertical"></i></div>
                 <div class="avatar-slot">
                     <div class="avatar-upload" data-id="${acc.id}" title="Profilbild ändern">
                         ${avatarMarkup(acc)}
@@ -397,7 +593,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
                 <div class="account-actions">
                     <button class="btn-fetch-google" data-id="${acc.id}" title="Name, E-Mail-Adresse und Profilbild aus dem Google-Konto übernehmen"><i class="fa-brands fa-google"></i> Übernehmen</button>
-                    <button class="icon-btn btn-delete" data-id="${acc.id}" title="Account entfernen"><i class="fa-solid fa-trash"></i></button>
+                    <button class="icon-btn btn-delete" data-id="${acc.id}" title="Konto entfernen"><i class="fa-solid fa-trash"></i></button>
                 </div>
             `;
             
@@ -424,7 +620,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 delete acc.image;
                 saveAccounts();
                 renderSettings();
-                renderAccounts();
+                renderSidebar();
             });
         });
 
@@ -483,7 +679,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (!acc) return;
 
                     if (!result || (!result.image && !result.email && !result.name)) {
-                        alert("Es konnten keine Daten aus dem Google-Konto gelesen werden. Bitte stellen Sie sicher, dass dieser Account bereits eingeloggt und geladen ist.");
+                        showDialog({ title: 'Keine Daten gefunden', text: 'Bitte melden Sie dieses Konto zuerst an und warten Sie, bis Gmail geladen ist.', cancel: false });
                         return;
                     }
 
@@ -496,9 +692,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     saveAccounts();
                     renderSettings();
-                    renderAccounts();
+                    renderSidebar();
                 }).catch(err => {
-                    alert("Fehler beim Abrufen der Kontodaten: " + err.message);
+                    showDialog({ title: 'Kontodaten nicht abrufbar', text: err.message, cancel: false });
                 });
             });
         });
@@ -528,19 +724,31 @@ document.addEventListener('DOMContentLoaded', () => {
                     acc.name = e.target.value.trim() || acc.name; // don't allow empty
                     e.target.value = acc.name;
                     saveAccounts();
-                    renderAccounts();
+                    renderSidebar();
                 }
             });
         });
 
         document.querySelectorAll('.btn-delete').forEach(el => {
-            el.addEventListener('click', () => {
+            el.addEventListener('click', async () => {
                 const id = el.getAttribute('data-id');
-                if (confirm('Möchten Sie diesen Account wirklich entfernen?')) {
-                    accounts = accounts.filter(a => a.id !== id);
-                    if (activeAccountId === id) activeAccountId = accounts.length > 0 ? accounts[0].id : null;
-                    saveAccounts();
-                    renderSettings();
+                const acc = accounts.find(a => a.id === id);
+                const yes = await showDialog({
+                    title: `„${acc.name}“ entfernen?`,
+                    text: 'Das Konto wird auf diesem PC abgemeldet und seine Daten werden gelöscht. Ihre Mails bei Google bleiben erhalten.',
+                    ok: 'Entfernen',
+                    danger: true
+                });
+                if (!yes) return;
+                accounts = accounts.filter(a => a.id !== id);
+                syncWebviews(); // erst die Ansicht schließen, dann ihre Daten löschen
+                saveAccounts();
+                renderSettings();
+                renderSidebar();
+                try {
+                    await ipcRenderer.invoke('remove-account-data', id);
+                } catch (error) {
+                    console.warn('[konten] Daten werden beim nächsten Start gelöscht:', error.message);
                 }
             });
         });
@@ -594,7 +802,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.addEventListener('mousedown', onColorPickerOutside, true);
         document.addEventListener('keydown', onColorPickerKey, true);
         window.addEventListener('resize', closeColorPicker);
-        if (settingsContent) settingsContent.addEventListener('scroll', closeColorPicker);
+        settingsMain.addEventListener('scroll', closeColorPicker);
     }
 
     function positionColorPicker(feld, knopf) {
@@ -655,7 +863,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.removeEventListener('mousedown', onColorPickerOutside, true);
         document.removeEventListener('keydown', onColorPickerKey, true);
         window.removeEventListener('resize', closeColorPicker);
-        if (settingsContent) settingsContent.removeEventListener('scroll', closeColorPicker);
+        settingsMain.removeEventListener('scroll', closeColorPicker);
     }
 
     // Avatar Upload & Compression Logic (with Cropper.js)
@@ -667,7 +875,6 @@ document.addEventListener('DOMContentLoaded', () => {
         reader.onload = (event) => {
             cropperImage.src = event.target.result;
             cropperModal.classList.add('active');
-            settingsModal.style.opacity = '0.5'; // dim settings
 
             if (cropperInstance) cropperInstance.destroy();
 
@@ -693,7 +900,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     btnCancelCrop.addEventListener('click', () => {
         cropperModal.classList.remove('active');
-        settingsModal.style.opacity = '';
         fileUpload.value = '';
         accountToUpdateImage = null;
         if (cropperInstance) cropperInstance.destroy();
@@ -716,11 +922,10 @@ document.addEventListener('DOMContentLoaded', () => {
             acc.image = compressedBase64;
             saveAccounts();
             renderSettings();
-            renderAccounts();
+            renderSidebar();
         }
-        
+
         cropperModal.classList.remove('active');
-        settingsModal.style.opacity = '';
         fileUpload.value = '';
         accountToUpdateImage = null;
         cropperInstance.destroy();
@@ -728,10 +933,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Initial setup
     if (accounts.length === 0) {
-        accounts.push({ id: 'acc1', name: 'Work', color: 'bg-gradient-1' });
-        accounts.push({ id: 'acc2', name: 'Personal', color: 'bg-gradient-2' });
-        saveAccounts();
+        accounts.push({ id: 'acc1', name: 'Arbeit', color: 'bg-gradient-1' });
+        accounts.push({ id: 'acc2', name: 'Privat', color: 'bg-gradient-2' });
     }
-    
-    renderAccounts();
+    saveAccounts(); // meldet die Konten auch dem Main-Prozess
+    renderSidebar();
+    syncWebviews();
 });

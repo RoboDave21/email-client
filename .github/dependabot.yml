@@ -1,0 +1,15 @@
+# Meldet neue Fassungen als Pull Request. Die Pruefung dazu steht in
+# workflows/pruefung.yml, der Ablauf in der README unter "Electron aktuell halten".
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      electron:
+        patterns: ["electron", "electron-builder", "electron-updater"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

@@ -1,3 +1,5 @@
+<!DOCTYPE html>
+<html lang="de">
 <head>
     <meta charset="UTF-8">
     <!-- Riegel gegen nachgeladenen Fremdcode: Skripte nur aus dem Programm
@@ -34,12 +36,15 @@
                     <!-- Dynamically populated -->
                 </div>
 
-                <div class="account-item add-account" id="btn-add-account" data-tooltip="Account hinzufügen">
+                <div class="account-item add-account" id="btn-add-account" data-tooltip="Konto hinzufügen">
                     <div class="icon"><i class="fa-solid fa-plus"></i></div>
                 </div>
             </div>
 
             <div class="sidebar-bottom">
+                <button class="account-item update-btn" id="btn-update" hidden>
+                    <span class="icon"><i class="fa-solid fa-arrow-down"></i></span>
+                </button>
                 <div class="account-item settings-btn" id="btn-settings" data-tooltip="Einstellungen">
                     <div class="icon"><i class="fa-solid fa-gear"></i></div>
                 </div>
@@ -53,15 +58,119 @@
             <div class="webview-container" id="webview-container">
                 <!-- Dynamically populated -->
             </div>
+
+            <!-- Einstellungen: volle Seite statt Dialog, die Kontoleiste bleibt sichtbar -->
+            <div class="settings-page" id="settings-page" hidden>
+                <nav class="settings-nav" id="settings-nav">
+                    <h1>Einstellungen</h1>
+                    <button data-section="allgemein"><i class="fa-solid fa-sliders"></i>Allgemein</button>
+                    <button data-section="konten"><i class="fa-solid fa-user-group"></i>Konten</button>
+                    <button data-section="meldungen"><i class="fa-solid fa-bell"></i>Benachrichtigungen</button>
+                    <button data-section="tasten"><i class="fa-solid fa-keyboard"></i>Tastenkürzel</button>
+                    <button data-section="updates"><i class="fa-solid fa-rotate"></i>Updates &amp; Info<span class="nav-dot" id="update-dot" hidden></span></button>
+                </nav>
+
+                <div class="settings-main" id="settings-main">
+                    <button id="btn-close-settings" class="icon-btn settings-close" aria-label="Einstellungen schließen"><i class="fa-solid fa-xmark"></i></button>
+
+                    <section data-section="allgemein">
+                        <h2>Allgemein</h2>
+                        <div class="card">
+                            <div class="setting-row">
+                                <div class="setting-text"><b>Darstellung</b><span>Gilt auch für Gmail.</span></div>
+                                <div class="segmented" id="theme-switch">
+                                    <button class="segment" data-theme="system">System</button>
+                                    <button class="segment" data-theme="light">Hell</button>
+                                    <button class="segment" data-theme="dark">Dunkel</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card">
+                            <label class="setting-row">
+                                <span class="setting-text"><b>Mit Windows starten</b><span>Öffnet sich dort, wo das Fenster zuletzt war.</span></span>
+                                <input type="checkbox" class="switch" data-setting="autostart">
+                            </label>
+                            <label class="setting-row">
+                                <span class="setting-text"><b>Beim Schließen weiterlaufen</b><span>Das Fenster verschwindet in den Infobereich neben der Uhr, neue Mails werden weiter gemeldet.</span></span>
+                                <input type="checkbox" class="switch" data-setting="closeToTray">
+                            </label>
+                        </div>
+                    </section>
+
+                    <section data-section="konten">
+                        <h2>Konten</h2>
+                        <p class="section-intro">Zum Sortieren am Griff ziehen. Ein Klick auf das Bild ändert es.</p>
+                        <div class="account-settings-list" id="account-settings-list"></div>
+                        <button id="btn-settings-add-account" class="btn-primary btn-compact"><i class="fa-solid fa-plus"></i> Konto hinzufügen</button>
+                        <div class="card" id="orphans-card" hidden>
+                            <div class="setting-row">
+                                <div class="setting-text"><b>Reste entfernter Konten</b><span id="orphans-text"></span></div>
+                                <button class="btn-quiet" id="btn-delete-orphans">Löschen</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section data-section="meldungen">
+                        <h2>Benachrichtigungen</h2>
+                        <div class="card">
+                            <label class="setting-row">
+                                <span class="setting-text"><b>Neue Mails melden</b><span>Als Windows-Benachrichtigung, nach Konto gruppiert.</span></span>
+                                <input type="checkbox" class="switch" data-setting="notifications">
+                            </label>
+                            <label class="setting-row" data-needs="notifications">
+                                <span class="setting-text"><b>Vorschautext zeigen</b><span>Sonst erscheinen nur Absender und Betreff.</span></span>
+                                <input type="checkbox" class="switch" data-setting="notificationPreview">
+                            </label>
+                            <label class="setting-row" data-needs="notifications">
+                                <span class="setting-text"><b>Ton abspielen</b></span>
+                                <input type="checkbox" class="switch" data-setting="notificationSound">
+                            </label>
+                        </div>
+                    </section>
+
+                    <section data-section="tasten">
+                        <h2>Tastenkürzel</h2>
+                        <div class="card">
+                            <div class="setting-row"><span>Konto 1 bis 9 öffnen</span><span class="keys"><kbd>Strg</kbd><kbd>1</kbd> … <kbd>9</kbd></span></div>
+                            <div class="setting-row"><span>Nächstes Konto</span><span class="keys"><kbd>Strg</kbd><kbd>Tab</kbd></span></div>
+                            <div class="setting-row"><span>Vorheriges Konto</span><span class="keys"><kbd>Strg</kbd><kbd>Umschalt</kbd><kbd>Tab</kbd></span></div>
+                            <div class="setting-row"><span>Gmail neu laden</span><span class="keys"><kbd>Strg</kbd><kbd>R</kbd></span></div>
+                            <div class="setting-row"><span>Vergrößern, verkleinern, zurücksetzen</span><span class="keys"><kbd>Strg</kbd><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></span></div>
+                            <div class="setting-row"><span>Kalenderfenster schließen</span><span class="keys"><kbd>Strg</kbd><kbd>W</kbd></span></div>
+                            <div class="setting-row"><span>Einstellungen öffnen</span><span class="keys"><kbd>Strg</kbd><kbd>,</kbd></span></div>
+                        </div>
+                    </section>
+
+                    <section data-section="updates">
+                        <h2>Updates &amp; Info</h2>
+                        <div class="card about">
+                            <img src="assets/icon.png" alt="" width="64" height="64">
+                            <div class="setting-text"><b>Gmail Workspace</b><span id="app-version"></span></div>
+                        </div>
+                        <div class="card">
+                            <div class="setting-row">
+                                <div class="setting-text"><b id="update-title"></b><span id="update-detail"></span></div>
+                                <button class="btn-primary btn-compact" id="btn-update-action"></button>
+                            </div>
+                            <div class="progress" id="update-progress" hidden><div></div></div>
+                        </div>
+                        <div class="card">
+                            <div class="setting-row"><span>Electron</span><span class="value" id="electron-version"></span></div>
+                            <div class="setting-row"><span>Chromium</span><span class="value" id="chromium-version"></span></div>
+                            <div class="setting-row"><span>Was ist neu?</span><a href="https://github.com/RoboDave21/email-client/releases" target="_blank">Versionen ansehen</a></div>
+                        </div>
+                    </section>
+                </div>
+            </div>
         </div>
     </div>
 
     <!-- Add Account Modal -->
     <div class="modal-overlay" id="add-account-modal">
         <div class="modal-box">
-            <h3>Account hinzufügen</h3>
-            <p>Geben Sie einen Namen für diesen Account ein, zum Beispiel „Arbeit“. Die Anmeldung erfolgt danach direkt bei Google.</p>
-            <input type="text" id="account-name-input" placeholder="Name des Accounts" autocomplete="off">
+            <h3>Konto hinzufügen</h3>
+            <p>Geben Sie einen Namen für dieses Konto ein, zum Beispiel „Arbeit“. Die Anmeldung erfolgt danach direkt bei Google.</p>
+            <input type="text" id="account-name-input" placeholder="Name des Kontos" autocomplete="off">
             <div class="modal-actions">
                 <button id="btn-cancel-add" class="btn-secondary">Abbrechen</button>
                 <button id="btn-confirm-add" class="btn-primary">Hinzufügen</button>
@@ -69,31 +178,14 @@
         </div>
     </div>
 
-    <!-- Settings Modal -->
-    <div class="modal-overlay" id="settings-modal">
-        <div class="modal-box modal-large">
-            <div class="modal-header">
-                <div>
-                    <h3>Einstellungen</h3>
-                    <div class="modal-subtitle">Accounts umbenennen, Bilder setzen, entfernen</div>
-                </div>
-                <div class="modal-header-actions">
-                    <button id="btn-settings-add-account" class="btn-primary btn-compact"><i class="fa-solid fa-plus"></i> Account</button>
-                    <button id="btn-close-settings" class="icon-btn" aria-label="Schließen"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-            </div>
-            <div class="settings-content">
-                <div class="section-label">Darstellung</div>
-                <div class="segmented" id="theme-switch">
-                    <button class="segment" data-theme="system">System</button>
-                    <button class="segment" data-theme="light">Hell</button>
-                    <button class="segment" data-theme="dark">Dunkel</button>
-                </div>
-
-                <div class="section-label">Accounts</div>
-                <div class="account-settings-list" id="account-settings-list">
-                    <!-- Populated dynamically -->
-                </div>
+    <!-- Rückfragen und Hinweise -->
+    <div class="modal-overlay" id="dialog-modal">
+        <div class="modal-box" role="alertdialog" aria-labelledby="dialog-title" aria-describedby="dialog-text">
+            <h3 id="dialog-title"></h3>
+            <p id="dialog-text"></p>
+            <div class="modal-actions">
+                <button id="dialog-cancel" class="btn-secondary">Abbrechen</button>
+                <button id="dialog-ok" class="btn-primary"></button>
             </div>
         </div>
     </div>
