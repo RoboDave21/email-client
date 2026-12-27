@@ -37,7 +37,7 @@ preload.js           Läuft in jedem Gmail-Webview: Benachrichtigungen, Zähler 
 renderer.js          Seitenleiste, Konten, Einstellungen, Theme-Schalter
 index.html           Fenstergerüst, Content-Security-Policy
 styles.css           Design-Tokens und gesamte Gestaltung
-vendor/              Lokale Kopien von Font Awesome und Cropper.js
+vendor/              Lokale Kopien von Font Awesome und Cropper.js, von Hand aktualisiert
 assets/icon.png      Laufzeit-Icon (256 px)
 assets/icon.ico      Laufzeit-Icon für Windows (16–256 px)
 build/               Build-Ressourcen, nicht Teil des Programms
