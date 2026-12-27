@@ -81,8 +81,7 @@ eine eventuell verdorbene Zuordnung. Das ist der risikoärmste Versuch.
 
 Erklärt den zweiten PC nur, wenn dort der **alte** Installer lief. Die
 Dateinamen sind über alle Fassungen identisch, deshalb hilft der Dateiname nicht
-zur Unterscheidung. Sicherste Quelle ist ab jetzt das Release auf GitHub:
-https://github.com/RoboDave21/email-client-releases/releases — dort liegt nur
+zur Unterscheidung. Sicherste Quelle war das Release auf GitHub, dort lag nur
 noch der korrigierte Stand. Die fehlerhafte Fassung war 100.689.686 Byte groß.
 
 Zurücksetzen: `ie4uinit.exe -show`, ansonsten
@@ -111,7 +110,7 @@ Taskleiste ist nicht bekannt, aber auch nicht ausgeschlossen.
 ## Empfohlene Reihenfolge
 
 1. Sicherstellen, dass auf **beiden** PCs der Installer aus dem GitHub-Release
-   v1.0.0 verwendet wurde: https://github.com/RoboDave21/email-client-releases/releases
+   v1.0.0 verwendet wurde.
    Ältere lokale Kopien tragen denselben Dateinamen und enthalten noch den
    asar-Fehler.
 2. Neue, unbelastete AUMID vergeben (Hypothese 1, Variante) — geringster

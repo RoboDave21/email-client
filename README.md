@@ -247,10 +247,8 @@ beim nächsten Beenden installiert.
 Je Release müssen drei Dateien vorliegen: `.exe`, `latest.yml` und `.blockmap`. Ohne
 `latest.yml` findet die App keine Aktualisierung.
 
-**Übergang:** Bis 1.0.3 suchte die App im Repo `email-client-releases`, ab 1.1.0 hier.
-Version 1.1.0 muss deshalb **einmalig in beiden Repos** liegen. Danach wird das alte Repo
-nicht mehr gebraucht, darf aber nicht gelöscht werden, solange irgendwo eine ältere
-Fassung läuft.
+Fassungen bis 1.0.3 aktualisieren sich nicht mehr von selbst. Dort den neuesten Installer
+einmal von Hand ausführen, die Konten bleiben erhalten.
 
 ### Electron aktuell halten
 
