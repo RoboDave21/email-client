@@ -199,6 +199,33 @@ Einzelpersonen nur in den USA und Kanada offen, in der EU nur Organisationen. Da
 Updates nicht signiert sind, hängt ihre Echtheit am GitHub-Konto: Dort unbedingt
 Zwei-Faktor-Anmeldung verwenden.
 
+## Namensauflösung über Windows
+
+**Anlass:** Bei DNS-Störungen des Routers baute die App sehr viele TCP-Verbindungen zu
+Port 53 auf. Windows meldete wiederholt, dass keine freien Ports mehr da sind (Ereignisse
+4231 und 4266).
+
+**Ursache der Verbindungen:** Chromium fragt den Router mit einem eigenen Resolver ab,
+statt Windows zu nutzen. Die Electron-Doku nennt ihn unter Windows „aus“, im Quellcode von
+Electron 45.8.2 (Chromium 156) ist er an. Wiederholen sich UDP-Ports oder gehen sie aus,
+wechselt er für den Rest der DNS-Sitzung auf TCP, mit einer Verbindung je Versuch
+(`net/dns/dns_udp_tracker.cc`).
+
+**Gemessen** mit Chromiums Netzwerkprotokoll, je dreimal die Gmail-Startseite:
+
+| Variante | Ereignisse mit Port 53 | nach Neustart des Netzwerkdienstes |
+|---|---|---|
+| Standard | 144 | 144 |
+| `app.configureHostResolver({ enableBuiltInResolver: false })` | 0 | 144 |
+| Startschalter `disable-features=AsyncDns` | 0 | 0 |
+
+**Entschieden und umgesetzt:** der Startschalter in `main.js`. Der Probelauf prüft ihn bei
+jedem Electron-Update mit.
+
+**Nicht bewiesen:** dass die App die Portmeldungen von Windows verursacht. Ein echter
+DNS-Ausfall wurde nicht nachgestellt. Bleiben die Meldungen aus, war sie es vermutlich;
+kommen sie weiter, liegt es an einem anderen Programm.
+
 ## Weitere Sicherheit
 
 * **Cookies (gemessen):** Sie lagen unverschlüsselt auf der Festplatte. Seit 1.1.0 ist
