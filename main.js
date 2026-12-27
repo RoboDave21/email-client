@@ -29,6 +29,12 @@ if (APP_ICON.isEmpty()) console.warn('[icon] App-Icon konnte nicht geladen werde
 // kann sich Windows das falsche Taskleisten-Symbol merken (docs/taskleisten-icon.md).
 app.setAppUserModelId(app.isPackaged ? 'de.davidgrbic.gmailworkspace' : 'de.davidgrbic.gmailworkspace.dev');
 
+// Namen loest Windows auf, nicht Chromium selbst: dessen Resolver fragt den Router
+// direkt und oeffnet bei Stoerungen massenhaft TCP-Verbindungen. Als Startschalter,
+// denn app.configureHostResolver gilt nach einem Neustart des Netzwerkdienstes
+// nicht mehr (docs/bewertung-2026-12.md, "Namensauflösung über Windows").
+app.commandLine.appendSwitch('disable-features', 'AsyncDns');
+
 // Das Hauptfenster ausdruecklich merken: BrowserWindow.getAllWindows()[0] ist
 // bei offenem Kalender- oder Google-Fenster ein anderes.
 let mainWindow = null;

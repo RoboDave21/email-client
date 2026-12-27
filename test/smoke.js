@@ -4,7 +4,7 @@
 // Wird per "electron -r" vor main.js geladen, nutzt ein leeres Wegwerf-Profil
 // und zeigt keine echten Benachrichtigungen. SMOKE_SHOTS=<ordner> speichert Bilder.
 
-const { app, BrowserWindow, Notification, ipcMain, nativeTheme, webContents } = require('electron');
+const { app, BrowserWindow, Notification, ipcMain, nativeTheme, session, webContents } = require('electron');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -54,6 +54,19 @@ const steps = {
             fs.writeFileSync(path.join(process.env.SMOKE_SHOTS, name + '.png'), (await ctx.main.webContents.capturePage()).toPNG());
         };
         await until(() => guests().length === 2, 'Gmail-Ansichten');
+    },
+    // Schlaegt an, falls ein neues Electron den Startschalter nicht mehr kennt.
+    async 'DNS: Windows löst Namen auf, nicht Chromium selbst'() {
+        const file = path.join(profile, 'netlog.json');
+        const { netLog } = session.defaultSession;
+        await netLog.startLogging(file);
+        await session.defaultSession.resolveHost('gw-probe.invalid', { cacheUsage: 'disallowed' }).catch(() => {});
+        await netLog.stopLogging();
+        const { constants, events } = JSON.parse(fs.readFileSync(file, 'utf8'));
+        const count = name => events.filter(e => e.type === constants.logEventTypes[name]).length;
+        assert.ok(count('HOST_RESOLVER_SYSTEM_TASK') > 0, 'Windows wurde nicht gefragt');
+        assert.ok('HOST_RESOLVER_DNS_TASK' in constants.logEventTypes, 'Ereignis umbenannt, Test anpassen');
+        assert.strictEqual(count('HOST_RESOLVER_DNS_TASK'), 0, 'Chromium fragt den Router selbst');
     },
     async 'Einstellungen: öffnen und schließen lädt Gmail nicht neu'(ctx) {
         const before = guests().map(g => g.id).join();
