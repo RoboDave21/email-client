@@ -1,7 +1,7 @@
 'use strict';
 
-// Stille Aktualisierung: im Hintergrund prüfen, im Hintergrund laden, beim
-// nächsten Beenden installieren. Bewusst ohne jeden Dialog - dass man ständig
+// Aktualisierung ohne Dialoge: im Hintergrund prüfen und laden. Installiert wird
+// beim Beenden oder sofort über den Update-Knopf. Dass man ständig
 // Update-Meldungen wegklicken muss, war der Grund, WebCatalog zu ersetzen.
 //
 // electron-updater wird erst bei Bedarf geladen, damit die Datei auch ohne
@@ -12,21 +12,38 @@ const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // danach alle sechs Stunden
 
 /**
  * @param {Electron.App} app
- * @returns {?NodeJS.Timeout} Timer der wiederkehrenden Prüfung, null wenn inaktiv
+ * @param {function(object)} onChange bekommt bei jeder Änderung den Zustand
+ * @param {object} [updater] nur für Tests: Ersatz für electron-updater
+ *
+ * Zustand: status = idle | checking | current | downloading | ready | error | off
  */
-function startAutoUpdates(app) {
+function createUpdater(app, onChange, updater) {
+    const state = { status: 'idle', version: null, percent: 0, checkedAt: null };
+    const update = changes => {
+        Object.assign(state, changes);
+        onChange({ ...state });
+    };
+    const api = {
+        getState: () => ({ ...state }),
+        check: () => {},
+        install: () => false,
+        start: () => {}
+    };
+
     // Im Entwicklungsmodus gibt es keine installierte Version zum Ersetzen.
-    if (!app.isPackaged) {
+    if (!app.isPackaged && !updater) {
         console.log('[update] Entwicklungsmodus - Aktualisierung übersprungen.');
-        return null;
+        state.status = 'off';
+        return api;
     }
 
-    let autoUpdater;
+    let autoUpdater = updater;
     try {
-        ({ autoUpdater } = require('electron-updater'));
+        if (!autoUpdater) ({ autoUpdater } = require('electron-updater'));
     } catch (error) {
         console.warn('[update] electron-updater nicht verfügbar:', error.message);
-        return null;
+        state.status = 'off';
+        return api;
     }
 
     autoUpdater.autoDownload = true;
@@ -42,27 +59,41 @@ function startAutoUpdates(app) {
         debug: () => {}
     };
 
-    autoUpdater.on('update-available', info => {
-        console.log(`[update] Version ${info.version} gefunden, wird geladen.`);
-    });
-
-    autoUpdater.on('update-downloaded', info => {
-        console.log(`[update] Version ${info.version} liegt bereit und wird beim Beenden installiert.`);
-    });
-
-    // Kein Netz, noch kein Release, Serverfehler: alles kein Grund, den Benutzer
-    // zu behelligen. Ohne Handler wuerde Electron den Fehler als unbehandelt
-    // melden; die Ausgabe uebernimmt der Logger oben.
-    autoUpdater.on('error', () => {});
-
-    const check = () => {
-        // Der Fehler wird bereits ueber den Logger gemeldet; hier nur schlucken,
-        // damit kein unbehandeltes Promise entsteht.
-        autoUpdater.checkForUpdates().catch(() => {});
+    // Ein fertig geladenes Update bleibt "ready", auch wenn eine spätere Prüfung
+    // nichts Neues findet oder ohne Netz scheitert.
+    const unlessReady = changes => {
+        if (state.status !== 'ready') update(changes);
     };
+    autoUpdater.on('checking-for-update', () => unlessReady({ status: 'checking' }));
+    autoUpdater.on('update-not-available', () => unlessReady({ status: 'current', checkedAt: Date.now() }));
+    autoUpdater.on('update-available', info => {
+        if (state.status === 'ready' && state.version === info.version) return;
+        update({ status: 'downloading', version: info.version, percent: 0, checkedAt: Date.now() });
+    });
+    autoUpdater.on('download-progress', progress => {
+        const percent = Math.floor(progress.percent || 0);
+        if (state.status === 'downloading' && percent !== state.percent) update({ percent });
+    });
+    autoUpdater.on('update-downloaded', info => update({ status: 'ready', version: info.version, percent: 100 }));
+    // Die Meldung selbst uebernimmt der Logger oben.
+    autoUpdater.on('error', () => unlessReady({ status: 'error', checkedAt: Date.now() }));
 
-    setTimeout(check, FIRST_CHECK_DELAY_MS);
-    return setInterval(check, CHECK_INTERVAL_MS);
+    api.check = () => {
+        if (state.status === 'checking' || state.status === 'downloading') return;
+        // Der Fehler kommt bereits als Ereignis an; hier nur schlucken, damit
+        // kein unbehandeltes Promise entsteht.
+        Promise.resolve(autoUpdater.checkForUpdates()).catch(() => {});
+    };
+    api.install = () => {
+        if (state.status !== 'ready') return false;
+        autoUpdater.quitAndInstall(true, true); // ohne Installer-Fenster, danach neu starten
+        return true;
+    };
+    api.start = () => {
+        setTimeout(api.check, FIRST_CHECK_DELAY_MS);
+        setInterval(api.check, CHECK_INTERVAL_MS);
+    };
+    return api;
 }
 
-module.exports = { startAutoUpdates };
+module.exports = { createUpdater };

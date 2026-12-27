@@ -13,20 +13,27 @@ eigenen `<webview>` mit eigener Session-Partition, dazu eine schlanke
 Seitenleiste im Apple-nahen Glasdesign. Ersetzt WebCatalog, ohne dessen
 Update-Nerverei.
 
-**Stand:** Version 1.0.2, funktionsfähig und als Installer gebaut.
-Der Fehler mit dem Taskleisten-Symbol wurde erfolgreich behoben, siehe
-[docs/taskleisten-icon.md](docs/taskleisten-icon.md). In Version 1.0.2 wurden Drag & Drop-Sortierung, Zoom-Shortcuts und das Gmail 2020 Logo ergänzt.
+Warum etwas so gelöst ist, steht in [docs/bewertung-2026-12.md](docs/bewertung-2026-12.md)
+(nur bei Bedarf lesen).
 
 ---
 
 ## Aufbau
 
 ```
-main.js              Main-Prozess: Fenster, Benachrichtigungen, Theme, Icon
-  ├── notification-text.js   Aufbereitung der Vorschautexte (getestet)
-  ├── link-policy.js         Wohin ein Link gehört (getestet)
-  └── auto-update.js         Stille Aktualisierung
-preload.js           Läuft in jedem Gmail-Webview, fängt window.Notification ab
+main.js              Main-Prozess: Fenster, Tastenkürzel, Verbindung der Teile
+  ├── notifications.js       Windows-Benachrichtigungen
+  ├── notification-text.js   Aufbereitung der Vorschautexte
+  ├── unread.js              Zahl der ungelesenen Mails
+  ├── link-policy.js         Wohin ein Link gehört
+  ├── child-windows.js       Kalenderfenster, eines je Konto
+  ├── window-state.js        Merkt sich Bildschirm und Größe der Fenster
+  ├── context-menu.js        Rechtsklick-Menü
+  ├── settings-store.js      Einstellungen (settings.json)
+  ├── accounts-data.js       Löscht Daten entfernter Konten
+  ├── login-item.js          Mit Windows starten
+  └── auto-update.js         Aktualisierung
+preload.js           Läuft in jedem Gmail-Webview: Benachrichtigungen, Zähler ablesen
 renderer.js          Seitenleiste, Konten, Einstellungen, Theme-Schalter
 index.html           Fenstergerüst, Content-Security-Policy
 styles.css           Design-Tokens und gesamte Gestaltung
@@ -38,11 +45,13 @@ build/               Build-Ressourcen, nicht Teil des Programms
   ├── icon.png              Quelle für die Icon-Erzeugung (1024 px, quadratisch)
   ├── icon-V2-source.png    Originallogo wie geliefert (1075 × 1060)
   └── mail-logo-source.png  Erstes Logo, abgelöst durch V2
-test/                Testlauf mit `npm test`
+test/                `npm test` (Logik) und `npm run smoke` (echte App)
+.github/             Automatische Prüfung, Releases, Update-Meldungen
 ```
 
 Konten liegen in `localStorage` unter `gmail-accounts`
-(`{id, name, email?, color, image?}`), die Theme-Wahl unter `gmail-theme`.
+(`{id, name, email?, color, image?}`), die Theme-Wahl unter `gmail-theme`, alle
+übrigen Einstellungen in `settings.json`.
 Sitzungsdaten und Cookies liegen je Konto in der Partition `persist:<id>` unter
 `%APPDATA%\gmail-workspace`.
 
@@ -100,8 +109,11 @@ mit Copy-Paste aber möglich — dort unterschiedliche Texte verwenden.
   Weiterleitungs-Header.
 * `NOTIFY_DEBUG=1 npm start` protokolliert pro Benachrichtigung, welche Quelle
   welchen Text geliefert hat und welche gewonnen hat.
-* **Klick-Aktion:** fokussiert die App, wechselt zum passenden Konto und öffnet
-  die neueste ungelesene Mail.
+* **Klick-Aktion:** holt die App nach vorn, wechselt zum Konto und reicht den Klick
+  an Gmails eigenen Handler weiter, der die gemeinte Mail kennt. Reagiert Gmail
+  nicht, wird die Zeile mit demselben Betreff und Absender geöffnet.
+* Meldungen sind nach Konto gruppiert und verschwinden aus dem Info-Center, sobald
+  das Konto keine ungelesenen Mails mehr hat.
 
 ---
 
@@ -152,7 +164,9 @@ mit Copy-Paste aber möglich — dort unterschiedliche Texte verwenden.
 | Content-Security-Policy, Skripte nur aus dem Programm | `index.html` |
 | Maskierung von Name, Adresse und Bild-URL vor `innerHTML` | `escapeHtml` in `renderer.js` |
 | Links im Standardbrowser statt im App-Fenster | `link-policy.js` |
-| Berechtigungen: nur Benachrichtigungen, alles andere abgelehnt | `main.js` |
+| Berechtigungen: nur Benachrichtigungen, Vollbild und Kopieren per Knopf | `main.js` |
+| Cookies auf der Festplatte verschlüsselt, `RunAsNode` aus | `electronFuses` in `package.json` |
+| Daten entfernter Konten werden gelöscht | `accounts-data.js` |
 | Einzelinstanz-Sperre | `main.js` |
 
 **Warum das mit den Skripten wichtig ist:** Das Hauptfenster läuft mit
@@ -160,11 +174,12 @@ mit Copy-Paste aber möglich — dort unterschiedliche Texte verwenden.
 hätte dort vollen Zugriff auf das Dateisystem. Vorher kamen zwei Bibliotheken
 von cdnjs.
 
-**Linkverhalten:** Google-Adressen (`*.google.com`, `*.googleusercontent.com`,
-`*.gstatic.com`) bleiben in der App, sonst bricht die Anmeldung ab. Gmails
-Weiterleiter `google.com/url?q=…` wird ausgepackt, damit im Browser die echte
-Zieladresse in der Adresszeile steht. Andere Schemata (`javascript:`, `file:`,
-`data:`) werden verworfen.
+**Linkverhalten:** Eine feste Liste von Google-Adressen (Anmeldung, Mail, Kalender,
+Drive, Docs und weitere, siehe `link-policy.js`) bleibt in der App. Alles andere geht
+in den Standardbrowser, auch `sites.google.com` und `script.google.com`, weil dort
+jeder Seiten anlegen kann. Gmails Weiterleiter `google.com/url?q=…` wird ausgepackt,
+damit im Browser die echte Zieladresse steht. Andere Schemata (`javascript:`,
+`file:`, `data:`) werden verworfen.
 
 **Bewusst so gelassen:** `contextIsolation=no` in den Gmail-Webviews. Ohne das
 könnte `preload.js` `window.Notification` nicht ersetzen, und daran hängt die
@@ -173,8 +188,7 @@ kommt also nicht an `require`. Das Schlimmste wäre eine Benachrichtigung mit
 erfundenem Text.
 
 **Nicht behoben:** Die `.exe` ist nicht signiert, deshalb meldet sich Windows
-SmartScreen beim ersten Start einmal. Ein Zertifikat kostet etwa 200–400 € im
-Jahr.
+SmartScreen beim ersten Start einmal. Gründe in der Bewertung.
 
 ---
 
@@ -210,72 +224,52 @@ generiert. Aufruf: `node generate-icons.js`.
 ```bash
 npm start                    # Entwicklungsmodus
 NOTIFY_DEBUG=1 npm start     # zusätzlich Benachrichtigungs-Protokoll
-npm test                     # 25 Tests, Benachrichtigungs- und Link-Logik
+npm test                     # Tests der Logik, ohne Electron
+npm run smoke                # startet die echte App mit leerem Profil und bedient sie
 npm run build                # Installer nach dist/, ohne Veröffentlichung
-npm run release              # baut und lädt zu GitHub Releases (braucht GH_TOKEN)
 ```
 
-* **Installer:** `dist/Gmail Workspace-Setup-1.0.0.exe`, NSIS, ca. 101,5 MB.
-  Installiert **ohne Admin-Rechte** nach `%LOCALAPPDATA%\Programs\gmail-workspace`
-  (`oneClick: true`, `perMachine: false`).
-* **Auto-Update** (`auto-update.js`): prüft 20 Sekunden nach dem Start und danach
-  alle sechs Stunden, lädt im Hintergrund, installiert beim nächsten Beenden.
-  Ohne jeden Dialog. Fehler werden geschluckt und einzeilig protokolliert.
-* Im Entwicklungsmodus ist die Aktualisierung abgeschaltet (`app.isPackaged`).
+Der Installer (NSIS) braucht **keine Admin-Rechte** und installiert nach
+`%LOCALAPPDATA%\Programs\gmail-workspace`.
 
-### Wo die Updates herkommen
-
-Öffentliches Repo **[RoboDave21/email-client-releases](https://github.com/RoboDave21/email-client-releases)**,
-Version 1.0.0 ist dort veröffentlicht.
-
-Hintergrund der Entscheidung: Das Code-Repo `RoboDave21/email-client` ist privat.
-Aus einem privaten Repo könnte die App nur mit einem eingebauten GitHub-Token
-lesen — und das ließe sich aus der `.exe` auslesen. Deshalb ein **zweites,
-öffentliches Repo nur für die Installer**; der Quellcode bleibt privat.
-
-**Neue Version veröffentlichen:**
+### Neue Version veröffentlichen
 
 ```bash
-# version in package.json erhöhen, dann:
-GH_TOKEN="$(gh auth token)" npm run release
+npm version minor            # erhöht die Version und setzt den Tag
+git push --follow-tags
 ```
 
-Installierte Kopien holen sie sich danach von selbst. Je Release müssen drei
-Dateien im Repo liegen: die `.exe`, `latest.yml` und die `.blockmap`. Ohne
-`latest.yml` findet die App keine Aktualisierung, ohne Blockmap lädt sie immer
-die ganze Datei statt nur der geänderten Teile.
+GitHub Actions (`release.yml`) testet, baut und veröffentlicht. Installierte Kopien
+holen sich die Version von selbst: Sie prüfen 20 Sekunden nach dem Start und danach alle
+sechs Stunden, laden im Hintergrund und zeigen dann den Update-Knopf. Ohne Klick wird
+beim nächsten Beenden installiert.
 
-**Ende-zu-Ende geprüft** (10.08.2026): Eine testweise auf 0.9.0 gesetzte Fassung
-fand 1.0.0, lud sie im Hintergrund und meldete
-`Version 1.0.0 liegt bereit und wird beim Beenden installiert.` — ohne Dialog.
-Der anonyme Abruf von `releases.atom` und `latest.yml` liefert `HTTP 200`, die
-App braucht also keinen Zugangsschlüssel.
+Je Release müssen drei Dateien vorliegen: `.exe`, `latest.yml` und `.blockmap`. Ohne
+`latest.yml` findet die App keine Aktualisierung.
+
+**Übergang:** Bis 1.0.3 suchte die App im Repo `email-client-releases`, ab 1.1.0 hier.
+Version 1.1.0 muss deshalb **einmalig in beiden Repos** liegen. Danach wird das alte Repo
+nicht mehr gebraucht, darf aber nicht gelöscht werden, solange irgendwo eine ältere
+Fassung läuft.
 
 ### Electron aktuell halten
 
-Gmail aktualisiert sich serverseitig, der eingebaute Chromium nicht. Zwei- bis
-viermal im Jahr:
+Gmail aktualisiert sich serverseitig, der eingebaute Chromium nicht. Electron pflegt nur
+die letzten drei Hauptversionen, alle acht Wochen kommt eine neue.
 
-```bash
-npm install --save-dev electron@latest && npm test && npm run release
-```
-
-Versionsstände: Electron 43.3.0, electron-builder 26.15.3, electron-updater 6.8.9.
+1. Dependabot meldet neue Fassungen wöchentlich als Pull Request.
+2. `pruefung.yml` führt dort die Tests und den Probelauf aus.
+3. Einmal im Monat zusammenführen und veröffentlichen, bei kritischen Lücken sofort.
 
 ---
 
 ## Offene Punkte
 
-- [x] **Taskleisten-Symbol** zeigte das Electron-Logo. Behoben durch Änderung der
-      `AppUserModelID`. Dokumentation: [docs/taskleisten-icon.md](docs/taskleisten-icon.md)
-- [ ] **Code-Signing**, damit die SmartScreen-Warnung verschwindet.
-- [ ] **System-Tray:** beim Schließen in den Infobereich minimieren statt
-      beenden, damit Benachrichtigungen weiterlaufen.
-- [ ] **Downloads/Anhänge** sauber behandeln (Speichern-Dialog).
-- [ ] **Kontextmenü** per Rechtsklick (Kopieren, Einfügen), fehlt im `<webview>`.
-- [ ] **Tastenkombinationen**, z. B. `Strg+N` für eine neue Mail.
-- [ ] **Gmail API mit OAuth**, falls echte Vorschautexte pro Nachricht gewünscht
-      sind (siehe Abschnitt Benachrichtigungen).
+- [ ] **Code-Signing**, damit die SmartScreen-Warnung verschwindet (vorerst zurückgestellt).
+- [ ] **Downloads/Anhänge:** Ordner merken statt jedes Mal nachfragen.
+- [ ] **Hauptfenster ohne Node-Zugriff** (`contextIsolation` mit eigenem Preload).
+- [ ] **Selten genutzte Konten schlafen legen**, um Speicher zu sparen.
+- [ ] **Gmail API mit OAuth**, falls echte Vorschautexte pro Nachricht gewünscht sind.
 
 ---
 
@@ -283,11 +277,10 @@ Versionsstände: Electron 43.3.0, electron-builder 26.15.3, electron-updater 6.8
 
 1. `npm install`
 2. `npm start`
-3. `npm test` vor jedem Build.
+3. `npm test` und `npm run smoke` vor jedem Build.
 
-Die getestete Logik liegt bewusst in eigenen Dateien
-(`notification-text.js`, `link-policy.js`), die `electron` erst bei Bedarf
-nachladen — dadurch laufen die Tests mit reinem Node.
+Die getestete Logik liegt bewusst in eigenen Dateien, die `electron` erst bei Bedarf
+nachladen. Dadurch laufen die Tests mit reinem Node.
 
 ---
 

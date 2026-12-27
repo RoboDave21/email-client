@@ -1,13 +1,14 @@
 {
   "name": "gmail-workspace",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "description": "Multi-account Gmail client",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/notification-text.test.js",
+    "test": "node test/notification-text.test.js && node test/window-state.test.js && node test/app-logic.test.js",
     "build": "electron-builder --win --publish never",
-    "release": "electron-builder --win --publish always"
+    "release": "electron-builder --win --publish always",
+    "smoke": "electron -r ./test/smoke.js ."
   },
   "author": "",
   "license": "MIT",
@@ -22,7 +23,12 @@
       "**/*",
       "!test/**",
       "!dist/**",
-      "!README.md"
+      "!docs/**",
+      "!build/**",
+      "!.github/**",
+      "!README.md",
+      "!generate-icons.js",
+      "!assets/mail-logo_V5.png"
     ],
     "extraResources": [
       {
@@ -59,18 +65,26 @@
       {
         "provider": "github",
         "owner": "RoboDave21",
-        "repo": "email-client-releases",
+        "repo": "email-client",
         "releaseType": "release"
       }
-    ]
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    }
   },
   "devDependencies": {
     "@fortawesome/fontawesome-free": "^6.4.0",
     "cropperjs": "^1.5.13",
-    "electron": "^43.3.0",
-    "electron-builder": "^26.15.3"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
   },
   "dependencies": {
-    "electron-updater": "^6.8.9"
+    "electron-updater": "^6.8.11"
   }
 }

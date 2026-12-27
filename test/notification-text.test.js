@@ -233,7 +233,7 @@ test('verschachtelte Weiterleiter laufen nicht endlos', () => {
     }
     // Nach der Tiefenbegrenzung bleibt es beim Google-Weiterleiter - Hauptsache,
     // es terminiert und landet nicht versehentlich in der App.
-    assert.strictEqual(classifyUrl(url).action, 'intern');
+    assert.strictEqual(classifyUrl(url).action, 'extern');
 });
 
 test('gefaehrliche Schemata werden geblockt', () => {
