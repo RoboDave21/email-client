@@ -26,6 +26,15 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run smoke
-      - run: npm run release
+      - run: npm run build
+      # Nicht electron-builder veroeffentlichen lassen: es laedt die Dateien
+      # gleichzeitig hoch und legte bei 1.1.0 zwei Releases zum selben Tag an.
+      # gh legt eines an und schaltet es erst frei, wenn alles hochgeladen ist.
+      - name: Veröffentlichen
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          setup="dist/Gmail-Workspace-Setup-${GITHUB_REF_NAME#v}.exe"
+          grep -q "url: $(basename "$setup")" dist/latest.yml
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --generate-notes "$setup" "$setup.blockmap" dist/latest.yml
