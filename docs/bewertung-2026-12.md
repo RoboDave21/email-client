@@ -139,9 +139,21 @@ Der Weg über die nativen Windows-Meldungen ist weiterhin richtig. Umgesetzt:
 
 ## Zähler in der Taskleiste
 
-**Entschieden und umgesetzt.** Windows bietet dafür `setOverlayIcon`. Das Symbol ist nur
-16 × 16 Pixel groß, daher Zahlen bis 9, darüber `9+`; die genaue Summe steht im
-Tooltip. `app.setBadgeCount` ist unter Windows keine Alternative.
+**Entschieden und umgesetzt.** Windows zeigt dafür ein kleines Symbol, daher Zahlen bis 9,
+darüber `9+`; die genaue Summe steht im Tooltip. `app.setBadgeCount` ist unter Windows
+keine Alternative.
+
+**Nachtrag 30.12.2026, Schärfe:** Bis 1.1.1 war die Zahl auf Bildschirmen mit mehr als
+100 % Skalierung unscharf. Electrons `setOverlayIcon` rechnet jedes Bild fest auf 16 × 16
+Pixel herunter (`taskbar_host.cc`, `kOverlayIconSize`), Windows zeigt es bei 150 % aber
+mit 24 Pixeln. `taskbar-overlay.js` ruft deshalb `ITaskbarList3::SetOverlayIcon` direkt
+auf und übergibt das Bild in genau der angezeigten Größe. Verglichen wurden 24, 32 und 48
+Pixel, am schärfsten ist die exakte Größe.
+
+- **Neue Abhängigkeit:** `koffi` ruft Windows-Funktionen ohne eigenen Compiler auf. Die
+  Version ist fest eingetragen, weil das Paket Maschinencode mitbringt.
+- **Rückfall:** Lädt `koffi` nicht oder lehnt Windows ab, gilt wieder Electrons Weg.
+- **Wegfallen kann es,** sobald Electron die Größe nicht mehr fest vorgibt.
 
 ## Kalender im eigenen Fenster
 

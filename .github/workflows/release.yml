@@ -27,6 +27,7 @@ jobs:
       - run: npm test
       - run: npm run smoke
       - run: npm run build
+      - run: npm run test:packaged
       # Nicht electron-builder veroeffentlichen lassen: es laedt die Dateien
       # gleichzeitig hoch und legte bei 1.1.0 zwei Releases zum selben Tag an.
       # gh legt eines an und schaltet es erst frei, wenn alles hochgeladen ist.

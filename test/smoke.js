@@ -4,7 +4,7 @@
 // Wird per "electron -r" vor main.js geladen, nutzt ein leeres Wegwerf-Profil
 // und zeigt keine echten Benachrichtigungen. SMOKE_SHOTS=<ordner> speichert Bilder.
 
-const { app, BrowserWindow, Notification, ipcMain, nativeTheme, session, webContents } = require('electron');
+const { app, BrowserWindow, Notification, ipcMain, nativeImage, nativeTheme, session, webContents } = require('electron');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -39,13 +39,14 @@ async function until(check, what, ms = 8000) {
 }
 const guests = () => webContents.getAllWebContents().filter(c => c.getType() === 'webview');
 const overlays = [];
+const taskbar = require('../taskbar-overlay');
+const setOverlay = taskbar.setOverlay;
+taskbar.setOverlay = (win, dataUrl, text) => overlays.push({ icon: dataUrl && nativeImage.createFromDataURL(dataUrl), text, native: setOverlay(win, dataUrl, text) });
 
 const steps = {
     async 'Start: zwei Konten, kein Fehler'(ctx) {
         await until(() => BrowserWindow.getAllWindows().length === 1, 'Hauptfenster');
         ctx.main = BrowserWindow.getAllWindows()[0];
-        const setOverlay = ctx.main.setOverlayIcon.bind(ctx.main);
-        ctx.main.setOverlayIcon = (icon, text) => { overlays.push({ icon, text }); setOverlay(icon, text); };
         ctx.main.webContents.on('console-message', e => { if (e.level === 'error') problems.push('Oberfläche: ' + e.message); });
         ctx.js = code => ctx.main.webContents.executeJavaScript(code, true);
         ctx.shot = async name => {
@@ -87,6 +88,10 @@ const steps = {
         ipcMain.emit('unread-raw', { sender: a, test: true }, raw('7'));
         ipcMain.emit('unread-raw', { sender: b, test: true }, raw('1.234'));
         await until(() => overlays.some(o => o.icon && /1\.241/.test(o.text)), 'Symbol in der Taskleiste');
+        // Nur so bleibt die Zahl scharf: Originalgröße und direkter Weg zu Windows.
+        assert.strictEqual(overlays.at(-1).icon.getSize().width, taskbar.overlaySize());
+        assert.ok(taskbar.isNativeAvailable(), 'koffi lädt nicht');
+        console.log(`       Symbol ${taskbar.overlaySize()} px, direkter Weg: ${overlays.at(-1).native ? 'ja' : 'nein'}`);
         assert.match(ctx.main.getTitle(), /1\.241 ungelesen/);
         const labels = await ctx.js(`[...document.querySelectorAll('.badge')].map(b => b.innerText).sort().join()`);
         assert.strictEqual(labels, '7,99+');

@@ -38,7 +38,7 @@ function resolveUnread(raw, previous = UNKNOWN) {
     return { count: previous.count, navReliable: false }; // Mail geoeffnet: letzter Stand
 }
 
-/** Beschriftung des 16-Pixel-Symbols in der Taskleiste. */
+/** Beschriftung des kleinen Symbols in der Taskleiste. */
 function overlayLabel(total) {
     if (total <= 0) return '';
     return total > 9 ? '9+' : String(total);
