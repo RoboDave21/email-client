@@ -4,6 +4,7 @@ const path = require('path');
 const { applyLinkPolicy } = require('./link-policy');
 const { createUpdater } = require('./auto-update');
 const { createNotifier } = require('./notifications');
+const taskbar = require('./taskbar-overlay');
 const { createSettings, DEFAULTS } = require('./settings-store');
 const { resolveUnread, overlayLabel, describeTotal } = require('./unread');
 const { resolveWindowState, readState, trackWindowState } = require('./window-state');
@@ -115,7 +116,7 @@ function createWindow() {
         mainWindow = null;
         app.quit();
     });
-    mainWindow.on('show', () => sendToMain('redraw-overlay')); // Windows vergisst das Symbol beim Ausblenden
+    mainWindow.on('show', redrawOverlay); // Windows vergisst das Symbol beim Ausblenden
     mainWindow.on('page-title-updated', event => event.preventDefault());
 
     mainWindow.loadFile('index.html');
@@ -149,11 +150,16 @@ function updateTray() {
     ]));
 }
 
+// Die Zeichengroesse haengt von der Skalierung der Bildschirme ab.
+function redrawOverlay() {
+    sendToMain('redraw-overlay', taskbar.overlaySize());
+}
+
 function publishUnread() {
     const total = unreadTotal();
     const counts = Object.fromEntries(accounts.map(acc => [acc.id, unread.has(acc.id) ? unread.get(acc.id).count : 0]));
     // Das kleine Symbol zeichnet das Hauptfenster (Canvas) und schickt es zurueck.
-    sendToMain('unread', { counts, overlay: overlayLabel(total) });
+    sendToMain('unread', { counts, overlay: overlayLabel(total), overlaySize: taskbar.overlaySize() });
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setTitle(describeTotal(total));
     updateTray();
 }
@@ -208,7 +214,7 @@ onMain('accounts-changed', list => {
 
 onMain('overlay-image', dataUrl => {
     const total = unreadTotal();
-    mainWindow.setOverlayIcon(total > 0 && dataUrl ? nativeImage.createFromDataURL(dataUrl) : null, describeTotal(total));
+    taskbar.setOverlay(mainWindow, total > 0 && dataUrl ? dataUrl : null, describeTotal(total));
 });
 
 onMain('update-check', () => updater.check());
@@ -335,6 +341,7 @@ if (!app.requestSingleInstanceLock()) {
         });
 
         createWindow();
+        for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(event, redrawOverlay);
         updateTray();
         updater.start();
     });

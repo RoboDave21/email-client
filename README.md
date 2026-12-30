@@ -34,6 +34,7 @@ main.js              Main-Prozess: Fenster, Tastenkürzel, Verbindung der Teile
   ├── login-item.js          Mit Windows starten
   └── auto-update.js         Aktualisierung
 preload.js           Läuft in jedem Gmail-Webview: Benachrichtigungen, Zähler ablesen
+taskbar-overlay.js   Zahlensymbol in der Taskleiste, direkt über Windows (koffi)
 renderer.js          Seitenleiste, Konten, Einstellungen, Theme-Schalter
 index.html           Fenstergerüst, Content-Security-Policy
 styles.css           Design-Tokens und gesamte Gestaltung
@@ -45,7 +46,7 @@ build/               Build-Ressourcen, nicht Teil des Programms
   ├── icon.png              Quelle für die Icon-Erzeugung (1024 px, quadratisch)
   ├── icon-V2-source.png    Originallogo wie geliefert (1075 × 1060)
   └── mail-logo-source.png  Erstes Logo, abgelöst durch V2
-test/                `npm test` (Logik) und `npm run smoke` (echte App)
+test/                `npm test` (Logik), `npm run smoke` (echte App), `npm run test:packaged` (nach dem Build)
 .github/             Automatische Prüfung, Releases, Update-Meldungen
 ```
 

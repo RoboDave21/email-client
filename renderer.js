@@ -306,36 +306,43 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Symbol für die Taskleiste: Windows zeigt es mit 16 Pixeln, gezeichnet wird
-    // doppelt so groß, damit es auf hochauflösenden Bildschirmen scharf bleibt.
+    // Symbol für die Taskleiste, gezeichnet in genau der Größe, in der Windows es
+    // anzeigt. Größer wäre schlechter: Beim Verkleinern werden die Kanten weich.
     let overlayText = '';
+    let overlaySize = 16;
 
     function sendOverlay() {
         if (!overlayText) return ipcRenderer.send('overlay-image', '');
         const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = 32;
+        const size = canvas.width = canvas.height = overlaySize;
         const ctx = canvas.getContext('2d');
         ctx.fillStyle = '#e0281c';
         ctx.beginPath();
-        ctx.arc(16, 16, 16, 0, Math.PI * 2);
+        ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
-        ctx.font = `700 ${overlayText.length > 1 ? 19 : 24}px "Segoe UI", sans-serif`;
-        ctx.textAlign = 'center';
+        ctx.font = `700 ${Math.round(size * (overlayText.length > 1 ? 0.6 : 0.75))}px "Segoe UI", sans-serif`;
         ctx.textBaseline = 'alphabetic';
-        // An der tatsächlichen Glyphenhöhe ausrichten, "middle" sitzt zu tief.
+        // An der tatsächlichen Glyphe ausrichten ("middle" sitzt zu tief) und auf
+        // ganze Pixel runden, sonst verschwimmen die Kanten.
         const box = ctx.measureText(overlayText);
-        ctx.fillText(overlayText, 16, 16 + (box.actualBoundingBoxAscent - box.actualBoundingBoxDescent) / 2);
+        ctx.fillText(overlayText,
+            Math.round((size + box.actualBoundingBoxLeft - box.actualBoundingBoxRight) / 2),
+            Math.round((size + box.actualBoundingBoxAscent - box.actualBoundingBoxDescent) / 2));
         ipcRenderer.send('overlay-image', canvas.toDataURL('image/png'));
     }
 
-    ipcRenderer.on('unread', (e, { counts, overlay }) => {
+    ipcRenderer.on('unread', (e, { counts, overlay, overlaySize: size }) => {
+        overlaySize = size;
         unreadCounts = counts;
         overlayText = overlay;
         updateBadges();
         sendOverlay();
     });
-    ipcRenderer.on('redraw-overlay', sendOverlay);
+    ipcRenderer.on('redraw-overlay', (e, size) => {
+        overlaySize = size;
+        sendOverlay();
+    });
 
     function activateAccount(id) {
         activeAccountId = id;
